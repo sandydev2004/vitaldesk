@@ -1,0 +1,2464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel - VITALDESK</title>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script>
+    <script src="firebase-config.js"></script>
+    <script src="password-toggle.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Roboto', sans-serif;
+        }
+
+        body {
+            display: flex;
+            min-height: 100vh;
+            background: #f1f5f9;
+            color: #1e293b;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 250px;
+            background: linear-gradient(180deg, #0f172a, #1e3a8a);
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            position: fixed;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            z-index: 100;
+        }
+
+        .brand {
+            padding: 22px 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+        }
+
+        .brand h2 {
+            font-size: 20px;
+            letter-spacing: 0.5px;
+            color: #38bdf8;
+        }
+
+        .brand p {
+            font-size: 12px;
+            color: #cbd5e1;
+            margin-top: 4px;
+        }
+
+        .nav-list {
+            flex: 1;
+            padding: 14px 10px;
+            overflow-y: auto;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            padding: 11px 14px;
+            margin-bottom: 6px;
+            border: none;
+            border-radius: 8px;
+            background: transparent;
+            color: #e2e8f0;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            text-align: left;
+            transition: background 0.2s, color 0.2s;
+        }
+
+        .nav-item:hover,
+        .nav-item.active {
+            background: rgba(56, 189, 248, 0.2);
+            color: #fff;
+        }
+
+        .badge {
+            background: rgba(255, 255, 255, 0.18);
+            color: #fff;
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 999px;
+        }
+
+        .sidebar-footer {
+            padding: 14px;
+            border-top: 1px solid rgba(255, 255, 255, 0.12);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .sidebar-footer a {
+            color: #cbd5e1;
+            text-decoration: none;
+            font-size: 13px;
+            padding: 6px 8px;
+            border-radius: 6px;
+        }
+
+        .sidebar-footer a:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+        }
+
+        /* Main Area */
+        .main {
+            margin-left: 250px;
+            flex: 1;
+            padding: 24px;
+            min-width: 0;
+        }
+
+        .topbar {
+            background: #fff;
+            padding: 16px 22px;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 22px;
+        }
+
+        .topbar-title h1 {
+            font-size: 20px;
+            color: #0f172a;
+        }
+
+        .topbar-title small {
+            color: #64748b;
+            font-size: 13px;
+        }
+
+        .topbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .admin-pill {
+            background: #e0f2fe;
+            color: #0369a1;
+            padding: 7px 12px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 500;
+        }
+
+        .btn {
+            border: none;
+            border-radius: 8px;
+            padding: 9px 14px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: opacity 0.2s, transform 0.1s;
+        }
+
+        .btn:hover {
+            opacity: 0.92;
+        }
+
+        .btn-primary {
+            background: #0284c7;
+            color: #fff;
+        }
+
+        .btn-secondary {
+            background: #e2e8f0;
+            color: #1e293b;
+        }
+
+        .btn-danger {
+            background: #ef4444;
+            color: #fff;
+        }
+
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 16px;
+            margin-bottom: 22px;
+        }
+
+        .stat-card {
+            background: #fff;
+            padding: 18px;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+            border-left: 4px solid #0284c7;
+            cursor: pointer;
+            transition: transform 0.15s;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-2px);
+        }
+
+        .stat-card.orders { border-left-color: #8b5cf6; }
+        .stat-card.labs { border-left-color: #10b981; }
+        .stat-card.ambulance { border-left-color: #ef4444; }
+        .stat-card.prescriptions { border-left-color: #f59e0b; }
+        .stat-card.messages { border-left-color: #06b6d4; }
+
+        .stat-card h4 {
+            font-size: 13px;
+            color: #64748b;
+            font-weight: 500;
+            margin-bottom: 8px;
+        }
+
+        .stat-card .count {
+            font-size: 28px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+
+        /* Panel Card */
+        .panel {
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+            padding: 20px;
+        }
+
+        .panel-header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .panel-header h2 {
+            font-size: 18px;
+            color: #0f172a;
+        }
+
+        .panel-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .search-box {
+            padding: 8px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 14px;
+            min-width: 220px;
+            outline: none;
+        }
+
+        .search-box:focus {
+            border-color: #0284c7;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+
+        th, td {
+            padding: 12px 10px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+            vertical-align: middle;
+        }
+
+        th {
+            background: #f8fafc;
+            color: #475569;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        tr:hover td {
+            background: #f8fafc;
+        }
+
+        .status-select {
+            padding: 5px 8px;
+            border-radius: 6px;
+            border: 1px solid #cbd5e1;
+            font-size: 13px;
+            background: #fff;
+        }
+
+        .empty-row {
+            text-align: center;
+            color: #64748b;
+            padding: 28px !important;
+        }
+
+        .btn-sm {
+            padding: 5px 10px;
+            font-size: 12px;
+            border-radius: 6px;
+        }
+
+        .overview-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 16px;
+        }
+
+        .mini-card {
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 16px;
+            background: #f8fafc;
+        }
+
+        .mini-card h3 {
+            font-size: 15px;
+            margin-bottom: 10px;
+            color: #0f172a;
+        }
+
+        .mini-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            font-size: 13px;
+            color: #334155;
+        }
+
+        .mini-list li {
+            background: #fff;
+            padding: 9px 11px;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .nav-section-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: #94a3b8;
+            padding: 12px 14px 6px;
+            font-weight: 700;
+        }
+
+        .auth-analytics-section {
+            margin-top: 22px;
+            padding-top: 18px;
+            border-top: 1px solid #e2e8f0;
+        }
+
+        .section-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .section-heading h3 {
+            font-size: 16px;
+            color: #0f172a;
+        }
+
+        .auth-kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 14px;
+            margin-bottom: 18px;
+        }
+
+        .auth-kpi-card {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-left: 4px solid #0284c7;
+            border-radius: 10px;
+            padding: 14px 16px;
+        }
+
+        .auth-kpi-card.active-sess { border-left-color: #10b981; }
+        .auth-kpi-card.success-login { border-left-color: #3b82f6; }
+        .auth-kpi-card.failed-login { border-left-color: #ef4444; }
+
+        .auth-kpi-card h4 {
+            font-size: 12px;
+            color: #64748b;
+            font-weight: 600;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+
+        .auth-kpi-card .kpi-value {
+            font-size: 26px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+
+        .filter-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 16px;
+            padding: 12px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+        }
+
+        .filter-control {
+            padding: 8px 11px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 13px;
+            background: #fff;
+            color: #1e293b;
+            outline: none;
+        }
+
+        .filter-control:focus {
+            border-color: #0284c7;
+        }
+
+        .uid-code {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 12px;
+            background: #f1f5f9;
+            color: #334155;
+            padding: 3px 7px;
+            border-radius: 5px;
+            border: 1px solid #e2e8f0;
+            display: inline-block;
+            max-width: 145px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            vertical-align: middle;
+        }
+
+        .pill {
+            display: inline-block;
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .pill-success { background: #dcfce7; color: #166534; }
+        .pill-danger { background: #fee2e2; color: #991b1b; }
+        .pill-info { background: #dbeafe; color: #1e40af; }
+        .pill-warn { background: #fef3c7; color: #92400e; }
+        .pill-muted { background: #e2e8f0; color: #475569; }
+
+        .pagination-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 16px;
+            padding-top: 12px;
+            border-top: 1px solid #e2e8f0;
+            font-size: 13px;
+            color: #475569;
+        }
+
+        .pagination-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .access-guard-card {
+            background: #fff;
+            border-radius: 14px;
+            padding: 36px 28px;
+            max-width: 540px;
+            margin: 60px auto;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+            border: 1px solid #e2e8f0;
+        }
+
+        .access-guard-card h2 {
+            color: #0f172a;
+            margin-bottom: 10px;
+        }
+
+        .access-guard-card p {
+            color: #64748b;
+            font-size: 14px;
+            line-height: 1.5;
+            margin-bottom: 20px;
+        }
+
+        .access-guard-actions {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        @media (max-width: 820px) {
+            body {
+                flex-direction: column;
+            }
+            .sidebar {
+                position: static;
+                width: 100%;
+            }
+            .main {
+                margin-left: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<aside class="sidebar" id="admin-sidebar" style="display: none;">
+    <div class="brand">
+        <h2>VITALDESK Admin</h2>
+        <p>Hospital Management Console</p>
+    </div>
+
+    <div class="nav-list">
+        <button class="nav-item active" data-tab="overview">Overview <span class="badge" id="badge-overview">Live</span></button>
+        <button class="nav-item" data-tab="appointments">Appointments <span class="badge" id="badge-appointments">0</span></button>
+        <button class="nav-item" data-tab="orders">Medicine Orders <span class="badge" id="badge-orders">0</span></button>
+        <button class="nav-item" data-tab="lab_bookings">Lab Bookings <span class="badge" id="badge-lab_bookings">0</span></button>
+        <button class="nav-item" data-tab="ambulance_requests">Ambulance <span class="badge" id="badge-ambulance_requests">0</span></button>
+        <button class="nav-item" data-tab="uploaded_prescriptions">Prescriptions <span class="badge" id="badge-uploaded_prescriptions">0</span></button>
+        <button class="nav-item" data-tab="contact_messages">Messages <span class="badge" id="badge-contact_messages">0</span></button>
+        <button class="nav-item" data-tab="payments">Payments <span class="badge" id="badge-payments">0</span></button>
+
+        <div class="nav-section-label">Security &amp; Monitoring</div>
+        <button class="nav-item" data-tab="user_management">User Management <span class="badge" id="badge-user_management">0</span></button>
+        <button class="nav-item" data-tab="auth_logs">Authentication Logs <span class="badge" id="badge-auth_logs">0</span></button>
+    </div>
+
+    <div class="sidebar-footer">
+        <a href="h home page.html">🏠 Patient Home Portal</a>
+        <a href="dashboard.html">📊 Simple Dashboard</a>
+        <a href="doctorsc.html">👨‍⚕️ Doctor Schedule</a>
+    </div>
+</aside>
+
+<main class="main" id="admin-main" style="margin-left: 0;">
+    <div id="auth-guard-screen" class="access-guard-card">
+        <h2 id="guard-title">Verifying Administrator Access...</h2>
+        <p id="guard-message">Checking your Firebase Authentication session and backend administrator permissions.</p>
+        <div class="access-guard-actions" id="guard-actions" style="display: none;">
+            <button type="button" class="btn btn-primary" onclick="window.location.reload()">Retry Verification</button>
+            <a href="login.html?mode=admin" class="btn btn-secondary" style="text-decoration:none;">Admin Login</a>
+            <a href="h home page.html" class="btn btn-secondary" style="text-decoration:none;">Patient Portal</a>
+            <button type="button" class="btn btn-danger" onclick="logoutAdmin()">Logout</button>
+        </div>
+    </div>
+
+    <div id="admin-workspace" style="display: none;">
+    <div class="topbar">
+        <div class="topbar-title">
+            <h1>Hospital Admin Control Panel</h1>
+            <small id="connection-status">Connecting to Firebase Realtime Database...</small>
+        </div>
+
+        <div class="topbar-actions">
+            <span class="admin-pill" id="admin-user">Checking login...</span>
+            <button class="btn btn-secondary" id="refresh-data-btn" onclick="refreshAdminData()">Refresh Data</button>
+            <button class="btn btn-primary" onclick="openAddAppointmentModal()">+ Add Appointment</button>
+            <button class="btn btn-primary" onclick="openAddDoctorModal()">+ Add Doctor</button>
+            <button class="btn btn-secondary" onclick="exportCurrentTabCsv()">Export CSV</button>
+            <button class="btn btn-danger" onclick="logoutAdmin()">Logout</button>
+        </div>
+    </div>
+
+    <section class="stats-grid">
+        <div class="stat-card" onclick="switchTab('appointments')">
+            <h4>Appointments</h4>
+            <div class="count" id="stat-appointments">0</div>
+        </div>
+        <div class="stat-card orders" onclick="switchTab('orders')">
+            <h4>Medicine Orders</h4>
+            <div class="count" id="stat-orders">0</div>
+        </div>
+        <div class="stat-card labs" onclick="switchTab('lab_bookings')">
+            <h4>Lab Bookings</h4>
+            <div class="count" id="stat-lab_bookings">0</div>
+        </div>
+        <div class="stat-card ambulance" onclick="switchTab('ambulance_requests')">
+            <h4>Ambulance Alerts</h4>
+            <div class="count" id="stat-ambulance_requests">0</div>
+        </div>
+        <div class="stat-card prescriptions" onclick="switchTab('uploaded_prescriptions')">
+            <h4>Prescriptions</h4>
+            <div class="count" id="stat-uploaded_prescriptions">0</div>
+        </div>
+        <div class="stat-card messages" onclick="switchTab('contact_messages')">
+            <h4>Contact Messages</h4>
+            <div class="count" id="stat-contact_messages">0</div>
+        </div>
+    </section>
+
+    <section class="panel">
+        <div class="panel-header">
+            <h2 id="panel-title">Live Overview</h2>
+            <div class="panel-controls">
+                <input type="text" id="search-input" class="search-box" placeholder="Search current table...">
+            </div>
+        </div>
+
+        <div id="panel-body"></div>
+    </section>
+    </div>
+</main>
+
+<script>
+firebase.initializeApp(window.VITALDESK_FIREBASE_CONFIG);
+const auth = firebase.auth();
+
+const COLLECTIONS = [
+    "appointments",
+    "orders",
+    "lab_bookings",
+    "ambulance_requests",
+    "uploaded_prescriptions",
+    "contact_messages"
+];
+
+const TAB_CONFIG = {
+    overview: { title: "Live Overview" },
+    appointments: {
+        title: "Appointments",
+        statuses: ["Paid", "Confirmed", "Completed", "Cancelled"],
+        columns: [
+            { label: "Patient", get: (v) => v.name || "N/A" },
+            { label: "Phone", get: (v) => v.phone || "N/A" },
+            { label: "Doctor", get: (v) => v.doctor || "N/A" },
+            { label: "Assigned Doctor", editableDoctor: true },
+            { label: "Date", get: (v) => v.createdAt || v.date || "N/A" },
+            { label: "Status", key: "status", editableStatus: true }
+        ]
+    },
+    orders: {
+        title: "Medicine Orders",
+        statuses: ["Paid & Pending", "Packed", "Dispatched", "Delivered", "Cancelled"],
+        columns: [
+            { label: "Order ID", get: (v) => v.id || "N/A" },
+            { label: "Medicine", get: (v) => v.medicine || "N/A" },
+            { label: "Qty", get: (v) => v.quantity || "N/A" },
+            { label: "Total (₹)", get: (v) => v.total_bill || "N/A" },
+            { label: "Address", get: (v) => v.address || "N/A" },
+            { label: "Date", get: (v) => v.date || v.timestamp || "N/A" },
+            { label: "Status", key: "status", editableStatus: true }
+        ]
+    },
+    lab_bookings: {
+        title: "Lab Test Bookings",
+        statuses: ["Paid", "Sample Collected", "Report Ready", "Cancelled"],
+        columns: [
+            { label: "Lab ID", get: (v) => v.id || "N/A" },
+            { label: "Test Type", get: (v) => v.test_type || "N/A" },
+            { label: "Patient", get: (v) => v.patient_name || "N/A" },
+            { label: "Phone", get: (v) => v.patient_phone || "N/A" },
+            { label: "Assigned Doctor", editableDoctor: true },
+            { label: "Booked At", get: (v) => v.booking_time || "N/A" },
+            { label: "Status", key: "status", editableStatus: true }
+        ]
+    },
+    ambulance_requests: {
+        title: "Emergency Ambulance Requests",
+        statuses: ["Requested", "Dispatched", "Arrived", "Completed"],
+        columns: [
+            { label: "Patient", get: (v) => v.name || "N/A" },
+            { label: "Phone", get: (v) => v.phone || "N/A" },
+            { label: "Address", get: (v) => v.address || "N/A" },
+            { label: "Time", get: (v) => v.time || "N/A" },
+            { label: "Status", key: "status", editableStatus: true }
+        ]
+    },
+    uploaded_prescriptions: {
+        title: "Uploaded Prescriptions",
+        statuses: ["Recorded on Cloud", "Reviewed", "Ready for Pickup"],
+        columns: [
+            { label: "File Name", get: (v) => v.patient_file_name || "N/A" },
+            { label: "File Type", get: (v) => v.file_type || "N/A" },
+            { label: "Details", get: (v) => v.details || "N/A" },
+            { label: "Document", editableDocument: true },
+            { label: "Assigned Doctor", editableDoctor: true },
+            { label: "Time", get: (v) => v.time || "N/A" },
+            { label: "Status", key: "status", editableStatus: true }
+        ]
+    },
+    contact_messages: {
+        title: "Contact Messages",
+        statuses: ["New", "Replied", "Resolved"],
+        columns: [
+            { label: "Name", get: (v) => v.name || "N/A" },
+            { label: "Email", get: (v) => v.email || "N/A" },
+            { label: "Message", get: (v) => v.message || "N/A" },
+            { label: "Date", get: (v) => v.date || "N/A" },
+            { label: "Status", key: "status", editableStatus: true }
+        ]
+    },
+    user_management: {
+        title: "User Management"
+    },
+    auth_logs: {
+        title: "Authentication Logs"
+    },
+    payments: {
+        title: "Payment Management"
+    }
+};
+
+const store = {
+    appointments: [],
+    orders: [],
+    lab_bookings: [],
+    ambulance_requests: [],
+    uploaded_prescriptions: [],
+    contact_messages: []
+};
+
+let currentTab = "overview";
+let listenersStarted = false;
+let isVerifiedAdmin = false;
+let currentAdminUid = null;
+let doctorsList = [];
+let rtdbPollTimer = null;
+
+const rtdbState = {
+    loading: true,
+    error: null
+};
+
+const analyticsState = {
+    loading: false,
+    error: null,
+    data: {
+        totalUsers: 0,
+        activeSessions: 0,
+        successfulLogins: 0,
+        failedLogins: 0,
+        roleBreakdown: { admin: 0, doctor: 0, patient: 0, staff: 0 },
+        recentActivities: []
+    }
+};
+
+const userMgmtState = {
+    loading: false,
+    error: null,
+    search: "",
+    role: "all",
+    status: "all",
+    page: 1,
+    limit: 10,
+    total: 0,
+    totalPages: 1,
+    users: []
+};
+
+const authLogsState = {
+    loading: false,
+    error: null,
+    search: "",
+    outcome: "all",
+    sessionStatus: "all",
+    startDate: "",
+    endDate: "",
+    page: 1,
+    limit: 15,
+    total: 0,
+    totalPages: 1,
+    logs: []
+};
+
+let userSearchTimer = null;
+let logsSearchTimer = null;
+let paymentsSearchTimer = null;
+
+const paymentsState = {
+    loading: false,
+    error: null,
+    search: "",
+    status: "all",
+    startDate: "",
+    endDate: "",
+    page: 1,
+    limit: 15,
+    total: 0,
+    totalPages: 1,
+    payments: [],
+    analytics: {
+        totalCollectionsInr: 0,
+        grossPaidInr: 0,
+        successfulTransactions: 0,
+        pendingPayments: 0,
+        failedPayments: 0,
+        totalRefundsInr: 0,
+        refundCount: 0,
+        totalRecords: 0,
+        razorpayConfigured: false,
+        razorpayMode: "unconfigured",
+        webhookConfigured: false
+    }
+};
+
+function escapeHtml(value) {
+    return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
+
+function formatDateTime(isoOrStr) {
+    if (!isoOrStr) return "—";
+    const d = new Date(isoOrStr);
+    if (Number.isNaN(d.getTime())) return String(isoOrStr);
+    return d.toLocaleString();
+}
+
+async function adminFetch(url, options = {}) {
+    const user = auth.currentUser;
+    if (!user) {
+        throw new Error("Not authenticated");
+    }
+    const token = await user.getIdToken();
+    const headers = {
+        ...(options.headers || {}),
+        "Authorization": "Bearer " + token
+    };
+    if (options.body && !headers["Content-Type"]) {
+        headers["Content-Type"] = "application/json";
+    }
+
+    const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : 15000;
+    const controller = new AbortController();
+    const timerId = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+        const res = await fetch(url, { ...options, headers, signal: controller.signal });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            const err = new Error(data.error || data.details || `Request failed (${res.status})`);
+            err.status = res.status;
+            err.details = data.details || "";
+            throw err;
+        }
+        return data;
+    } catch (err) {
+        if (err && err.name === "AbortError") {
+            const timeoutErr = new Error(`Request timed out after ${Math.round(timeoutMs / 1000)}s while contacting ${url}.`);
+            timeoutErr.status = 504;
+            throw timeoutErr;
+        }
+        throw err;
+    } finally {
+        clearTimeout(timerId);
+    }
+}
+
+function showAccessDenied(title, message) {
+    document.getElementById("admin-sidebar").style.display = "none";
+    document.getElementById("admin-main").style.marginLeft = "0";
+    document.getElementById("admin-workspace").style.display = "none";
+    const guard = document.getElementById("auth-guard-screen");
+    guard.style.display = "block";
+    document.getElementById("guard-title").textContent = title;
+    document.getElementById("guard-message").textContent = message;
+    document.getElementById("guard-actions").style.display = "flex";
+}
+
+let adminVerificationResolved = false;
+const adminVerificationTimer = setTimeout(() => {
+    if (!adminVerificationResolved) {
+        showAccessDenied(
+            "Administrator Verification Timed Out",
+            "Firebase Authentication or the backend verification service (/api/admin/me) did not respond in time. Please check your connection, ensure you are signed in as Super Admin, and retry."
+        );
+    }
+}, 15000);
+
+auth.onAuthStateChanged(async (user) => {
+    if (!user) {
+        adminVerificationResolved = true;
+        clearTimeout(adminVerificationTimer);
+        window.location.href = "login.html?mode=admin";
+        return;
+    }
+
+    try {
+        // Enforce Firebase Auth custom claims directly on the frontend before backend confirmation
+        const tokenResult = await Promise.race([
+            user.getIdTokenResult(true),
+            new Promise((_, reject) =>
+                setTimeout(() => reject(Object.assign(new Error("Timed out refreshing Firebase ID token."), { status: 504 })), 12000)
+            )
+        ]);
+        const claims = tokenResult.claims || {};
+        if (claims.superAdmin !== true) {
+            adminVerificationResolved = true;
+            clearTimeout(adminVerificationTimer);
+            isVerifiedAdmin = false;
+            showAccessDenied(
+                "Access Denied — Super Admin Privileges Required",
+                "Only the verified Super Admin account can access the VITALDESK Admin Control Panel. Redirecting..."
+            );
+            setTimeout(() => {
+                window.location.href = claims.role === "doctor" ? "doctor.html" : "h home page.html";
+            }, 1400);
+            return;
+        }
+
+        const adminProfile = await adminFetch("/api/admin/me", { timeoutMs: 12000 });
+        if (!adminProfile.isSuperAdmin) {
+            throw Object.assign(new Error("Super Admin required"), { status: 403 });
+        }
+        adminVerificationResolved = true;
+        clearTimeout(adminVerificationTimer);
+        isVerifiedAdmin = true;
+        currentAdminUid = adminProfile.uid;
+
+        document.getElementById("auth-guard-screen").style.display = "none";
+        document.getElementById("admin-sidebar").style.display = "flex";
+        document.getElementById("admin-main").style.marginLeft = "";
+        document.getElementById("admin-workspace").style.display = "block";
+
+        const displayName = adminProfile.displayName || adminProfile.email || user.email;
+        const roleLabel = adminProfile.roleLabel || "Super Admin";
+        const adminPill = document.getElementById("admin-user");
+        adminPill.textContent = `${roleLabel}: ${displayName}`;
+        adminPill.title = `${adminProfile.email || user.email} (UID: ${adminProfile.uid})`;
+
+        if (!listenersStarted) {
+            listenersStarted = true;
+            loadHospitalCollections(true);
+            rtdbPollTimer = setInterval(() => {
+                if (isVerifiedAdmin && !document.hidden) {
+                    loadHospitalCollections(false);
+                }
+            }, 20000);
+            loadDoctorsList();
+            loadAuthAnalytics();
+            loadUsers();
+            loadAuthLogs();
+            loadPayments();
+        }
+    } catch (err) {
+        adminVerificationResolved = true;
+        clearTimeout(adminVerificationTimer);
+        isVerifiedAdmin = false;
+        if (err.status === 401) {
+            window.location.href = "login.html?mode=admin";
+            return;
+        }
+        if (err.status === 503) {
+            showAccessDenied(
+                "Backend Admin SDK Not Configured",
+                err.details || err.message
+            );
+            return;
+        }
+        if (err.status === 504) {
+            showAccessDenied(
+                "Verification Request Timed Out",
+                err.message || "Could not verify administrator access with the backend in time. Please retry."
+            );
+            return;
+        }
+        showAccessDenied(
+            "Access Denied — Super Admin Privileges Required",
+            err.message || "Your account does not have Super Admin permissions to access the VITALDESK Admin Control Panel, User Management, or Authentication Logs."
+        );
+    }
+});
+
+async function loadDoctorsList() {
+    if (!isVerifiedAdmin) return;
+    try {
+        const data = await adminFetch("/api/admin/doctors");
+        doctorsList = data.doctors || [];
+        if (currentTab === "appointments" || currentTab === "lab_bookings" || currentTab === "uploaded_prescriptions") {
+            renderCurrentTab();
+        }
+    } catch (_) {
+        doctorsList = [];
+    }
+}
+
+async function assignDoctor(collection, key, doctorUid) {
+    try {
+        const result = await adminFetch(`/api/admin/rtdb/${encodeURIComponent(collection)}/${encodeURIComponent(key)}/assign-doctor`, {
+            method: "PATCH",
+            body: JSON.stringify({ doctorUid })
+        });
+        const list = store[collection] || [];
+        const match = list.find((item) => item.key === key);
+        if (match && match.value) {
+            match.value.doctorUid = result.doctorUid || null;
+            match.value.assignedDoctorName = result.assignedDoctorName || null;
+        }
+        Swal.fire({ toast: true, position: "top-end", icon: "success", title: doctorUid ? "Doctor assigned" : "Doctor unassigned", showConfirmButton: false, timer: 1400 });
+    } catch (err) {
+        Swal.fire("Assign Failed", err.message, "error");
+        renderCurrentTab();
+    }
+}
+
+async function loadAuthAnalytics() {
+    if (!isVerifiedAdmin) return;
+    analyticsState.loading = true;
+    analyticsState.error = null;
+    if (currentTab === "overview") renderCurrentTab();
+
+    try {
+        const data = await adminFetch("/api/admin/analytics");
+        analyticsState.data = data;
+        document.getElementById("badge-user_management").textContent = data.totalUsers ?? 0;
+        const totalLogs = (data.successfulLogins ?? 0) + (data.failedLogins ?? 0);
+        document.getElementById("badge-auth_logs").textContent = totalLogs;
+    } catch (err) {
+        analyticsState.error = err.message;
+    } finally {
+        analyticsState.loading = false;
+        if (currentTab === "overview") renderCurrentTab();
+    }
+}
+
+async function loadUsers() {
+    if (!isVerifiedAdmin) return;
+    userMgmtState.loading = true;
+    userMgmtState.error = null;
+    if (currentTab === "user_management") renderCurrentTab();
+
+    try {
+        const params = new URLSearchParams({
+            search: userMgmtState.search,
+            role: userMgmtState.role,
+            status: userMgmtState.status,
+            page: String(userMgmtState.page),
+            limit: String(userMgmtState.limit)
+        });
+        const data = await adminFetch("/api/admin/users?" + params.toString());
+        userMgmtState.users = data.users || [];
+        userMgmtState.total = data.total || 0;
+        userMgmtState.page = data.page || 1;
+        userMgmtState.totalPages = data.totalPages || 1;
+        document.getElementById("badge-user_management").textContent = data.total ?? userMgmtState.users.length;
+    } catch (err) {
+        userMgmtState.error = err.message;
+    } finally {
+        userMgmtState.loading = false;
+        if (currentTab === "user_management") renderCurrentTab();
+    }
+}
+
+async function loadAuthLogs() {
+    if (!isVerifiedAdmin) return;
+    authLogsState.loading = true;
+    authLogsState.error = null;
+    if (currentTab === "auth_logs") renderCurrentTab();
+
+    try {
+        const params = new URLSearchParams({
+            search: authLogsState.search,
+            outcome: authLogsState.outcome,
+            sessionStatus: authLogsState.sessionStatus,
+            startDate: authLogsState.startDate,
+            endDate: authLogsState.endDate,
+            page: String(authLogsState.page),
+            limit: String(authLogsState.limit)
+        });
+        const data = await adminFetch("/api/admin/auth-logs?" + params.toString());
+        authLogsState.logs = data.logs || [];
+        authLogsState.total = data.total || 0;
+        authLogsState.page = data.page || 1;
+        authLogsState.totalPages = data.totalPages || 1;
+    } catch (err) {
+        authLogsState.error = err.message;
+    } finally {
+        authLogsState.loading = false;
+        if (currentTab === "auth_logs") renderCurrentTab();
+    }
+}
+
+async function loadHospitalCollections(showLoading = true) {
+    if (!isVerifiedAdmin) return;
+    const statusEl = document.getElementById("connection-status");
+
+    if (showLoading) {
+        rtdbState.loading = true;
+        rtdbState.error = null;
+        statusEl.textContent = "Loading Firebase Realtime Database via Admin SDK...";
+        if (currentTab === "overview" || COLLECTIONS.includes(currentTab)) {
+            renderCurrentTab();
+        }
+    }
+
+    try {
+        const data = await adminFetch("/api/admin/rtdb-summary");
+        const collections = data.collections || {};
+
+        COLLECTIONS.forEach((collection) => {
+            const items = Array.isArray(collections[collection]) ? collections[collection] : [];
+            store[collection] = items;
+
+            const statEl = document.getElementById("stat-" + collection);
+            const badgeEl = document.getElementById("badge-" + collection);
+            if (statEl) statEl.textContent = items.length;
+            if (badgeEl) badgeEl.textContent = items.length;
+        });
+
+        rtdbState.loading = false;
+        rtdbState.error = null;
+        statusEl.textContent = "Connected to Firebase Realtime Database (" + new Date().toLocaleTimeString() + ")";
+    } catch (err) {
+        rtdbState.loading = false;
+        rtdbState.error = err.message || "Failed to load Firebase data.";
+        statusEl.textContent = "Database Error: " + rtdbState.error;
+    }
+
+    if (currentTab === "overview" || COLLECTIONS.includes(currentTab)) {
+        renderCurrentTab();
+    }
+}
+
+async function refreshAdminData() {
+    if (!isVerifiedAdmin) return;
+    const btn = document.getElementById("refresh-data-btn");
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Refreshing...";
+    }
+    try {
+        await Promise.all([
+            loadHospitalCollections(true),
+            loadAuthAnalytics(),
+            loadPayments(),
+            currentTab === "user_management" ? loadUsers() : Promise.resolve(),
+            currentTab === "auth_logs" ? loadAuthLogs() : Promise.resolve()
+        ]);
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = "Refresh Data";
+        }
+    }
+}
+
+document.querySelectorAll(".nav-item").forEach((btn) => {
+    btn.addEventListener("click", () => {
+        if (!isVerifiedAdmin) return;
+        switchTab(btn.dataset.tab);
+    });
+});
+
+document.getElementById("search-input").addEventListener("input", () => {
+    renderCurrentTab();
+});
+
+function switchTab(tab) {
+    currentTab = tab;
+    document.querySelectorAll(".nav-item").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.tab === tab);
+    });
+    if (tab === "overview") {
+        loadHospitalCollections(false);
+        loadAuthAnalytics();
+    } else if (tab === "user_management") {
+        loadUsers();
+    } else if (tab === "auth_logs") {
+        loadAuthLogs();
+    } else if (tab === "payments") {
+        loadPayments();
+    } else if (COLLECTIONS.includes(tab)) {
+        loadHospitalCollections(false);
+    }
+    renderCurrentTab();
+}
+
+function renderCurrentTab() {
+    const titleEl = document.getElementById("panel-title");
+    const bodyEl = document.getElementById("panel-body");
+    const searchInput = document.getElementById("search-input");
+    const query = searchInput.value.trim().toLowerCase();
+
+    titleEl.textContent = TAB_CONFIG[currentTab].title;
+    const hideTopSearch =
+        currentTab === "overview" ||
+        currentTab === "user_management" ||
+        currentTab === "auth_logs" ||
+        currentTab === "payments";
+    searchInput.style.display = hideTopSearch ? "none" : "block";
+
+    if (currentTab === "overview") {
+        bodyEl.innerHTML = renderOverviewHtml();
+        return;
+    }
+
+    if (currentTab === "user_management") {
+        bodyEl.innerHTML = renderUserManagementHtml();
+        bindUserManagementControls();
+        return;
+    }
+
+    if (currentTab === "auth_logs") {
+        bodyEl.innerHTML = renderAuthLogsHtml();
+        bindAuthLogsControls();
+        return;
+    }
+
+    if (currentTab === "payments") {
+        bodyEl.innerHTML = renderPaymentsHtml();
+        bindPaymentsControls();
+        return;
+    }
+
+    const cfg = TAB_CONFIG[currentTab];
+    if (rtdbState.loading && store[currentTab].length === 0) {
+        bodyEl.innerHTML = `<div class="table-wrap"><table><tbody><tr><td class="empty-row">Loading ${escapeHtml(cfg.title)} from Firebase...</td></tr></tbody></table></div>`;
+        return;
+    }
+
+    if (rtdbState.error && store[currentTab].length === 0) {
+        bodyEl.innerHTML = `<div class="table-wrap"><table><tbody><tr><td class="empty-row" style="color:#b91c1c;">Error loading ${escapeHtml(cfg.title)}: ${escapeHtml(rtdbState.error)} <button class="btn btn-secondary btn-sm" style="margin-left:8px;" onclick="loadHospitalCollections(true)">Retry</button></td></tr></tbody></table></div>`;
+        return;
+    }
+
+    const records = store[currentTab].filter((item) => {
+        if (!query) return true;
+        return JSON.stringify(item.value).toLowerCase().includes(query);
+    });
+
+    if (records.length === 0) {
+        bodyEl.innerHTML = `<div class="table-wrap"><table><tbody><tr><td class="empty-row">No records found in ${escapeHtml(cfg.title)}.</td></tr></tbody></table></div>`;
+        return;
+    }
+
+    const headerHtml = cfg.columns.map((c) => `<th>${escapeHtml(c.label)}</th>`).join("");
+    const rowsHtml = records
+        .map((item, idx) => {
+            const v = item.value;
+            const cells = cfg.columns
+                .map((col) => {
+                    if (col.editableDoctor) {
+                        const currentUid = v.doctorUid || "";
+                        const docOpts = [
+                            `<option value="">-- Unassigned --</option>`,
+                            ...doctorsList.map((d) => `<option value="${escapeHtml(d.uid)}" ${d.uid === currentUid ? "selected" : ""}>${escapeHtml(d.fullName)}</option>`)
+                        ].join("");
+                        return `<td><select class="status-select" onchange="assignDoctor('${currentTab}', '${escapeHtml(item.key)}', this.value)">${docOpts}</select></td>`;
+                    }
+                    if (col.editableDocument) {
+                        return v.storagePath
+                            ? `<td><button class="btn btn-primary btn-sm" onclick="viewAdminPrescription('${escapeHtml(item.key)}')">View File</button></td>`
+                            : `<td><span style="color:#64748b;font-size:12px;">Metadata only</span></td>`;
+                    }
+                    if (col.editableStatus) {
+                        const currentStatus = v[col.key] || cfg.statuses[0];
+                        const options = cfg.statuses
+                            .map((s) => `<option value="${escapeHtml(s)}" ${s === currentStatus ? "selected" : ""}>${escapeHtml(s)}</option>`)
+                            .join("");
+                        return `<td><select class="status-select" onchange="updateStatus('${currentTab}', '${escapeHtml(item.key)}', this.value)">${options}</select></td>`;
+                    }
+                    return `<td>${escapeHtml(col.get(v))}</td>`;
+                })
+                .join("");
+
+            return `<tr>
+                <td>${idx + 1}</td>
+                ${cells}
+                <td><button class="btn btn-danger btn-sm" onclick="deleteRecord('${currentTab}', '${escapeHtml(item.key)}')">Delete</button></td>
+            </tr>`;
+        })
+        .join("");
+
+    bodyEl.innerHTML = `<div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>#</th>
+                    ${headerHtml}
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+        </table>
+    </div>`;
+}
+
+function renderRoleBadge(role) {
+    const r = String(role || "patient").toLowerCase();
+    const cls =
+        r === "admin" ? "pill-danger" :
+        r === "doctor" ? "pill-info" :
+        r === "staff" ? "pill-warn" : "pill-muted";
+    const label = r.charAt(0).toUpperCase() + r.slice(1);
+    return `<span class="pill ${cls}">${escapeHtml(label)}</span>`;
+}
+
+function renderOutcomeBadge(outcome, reason) {
+    if (outcome === "success") {
+        return `<span class="pill pill-success">Success</span>`;
+    }
+    const titleAttr = reason ? ` title="${escapeHtml(reason)}"` : "";
+    return `<span class="pill pill-danger"${titleAttr}>Failure</span>`;
+}
+
+function renderSessionBadge(status) {
+    if (status === "Active") {
+        return `<span class="pill pill-success">Active</span>`;
+    }
+    if (status === "Logged Out") {
+        return `<span class="pill pill-muted">Logged Out</span>`;
+    }
+    return `<span class="pill pill-danger">${escapeHtml(status || "Failed")}</span>`;
+}
+
+function renderOverviewHtml() {
+    const recentAppts = store.appointments.slice(0, 4);
+    const recentOrders = store.orders.slice(0, 4);
+    const recentLabs = store.lab_bookings.slice(0, 4);
+    const recentEmergency = store.ambulance_requests.slice(0, 4);
+    const recentMessages = store.contact_messages.slice(0, 4);
+
+    const statusBanner = rtdbState.error
+        ? `<div class="mini-card" style="border-left:4px solid #ef4444;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;">
+               <span style="color:#b91c1c;font-size:13px;">Firebase Error: ${escapeHtml(rtdbState.error)}</span>
+               <button class="btn btn-secondary btn-sm" onclick="loadHospitalCollections(true)">Retry</button>
+           </div>`
+        : rtdbState.loading
+            ? `<div class="mini-card" style="margin-bottom:16px;color:#475569;font-size:13px;">Loading live hospital records from Firebase...</div>`
+            : "";
+
+    const apptList = recentAppts.length
+        ? recentAppts.map((a) => `<li><b>${escapeHtml(a.value.name || "Patient")}</b> — ${escapeHtml(a.value.doctor || "Doctor")} (${escapeHtml(a.value.status || "Paid")})</li>`).join("")
+        : "<li>No appointments yet</li>";
+
+    const orderList = recentOrders.length
+        ? recentOrders.map((o) => `<li><b>${escapeHtml(o.value.medicine || "Medicine")}</b> × ${escapeHtml(o.value.quantity || 1)} — ₹${escapeHtml(o.value.total_bill || 0)} (${escapeHtml(o.value.status || "Paid & Pending")})</li>`).join("")
+        : "<li>No medicine orders yet</li>";
+
+    const labList = recentLabs.length
+        ? recentLabs.map((l) => `<li><b>${escapeHtml(l.value.test_type || "Lab Test")}</b> — ${escapeHtml(l.value.patient_name || "Patient")} (${escapeHtml(l.value.status || "Paid")})</li>`).join("")
+        : "<li>No lab bookings yet</li>";
+
+    const emergencyList = recentEmergency.length
+        ? recentEmergency.map((e) => `<li><b>${escapeHtml(e.value.name || "Patient")}</b> (${escapeHtml(e.value.phone || "")}) — ${escapeHtml(e.value.address || "")}</li>`).join("")
+        : "<li>No active ambulance requests</li>";
+
+    const msgList = recentMessages.length
+        ? recentMessages.map((m) => `<li><b>${escapeHtml(m.value.name || "Visitor")}</b>: ${escapeHtml(m.value.message || "")} (${escapeHtml(m.value.status || "New")})</li>`).join("")
+        : "<li>No contact messages yet</li>";
+
+    const a = analyticsState.data || {};
+    const recentAuth = Array.isArray(a.recentActivities) ? a.recentActivities : [];
+    const authActivityHtml = analyticsState.error
+        ? `<li style="color:#b91c1c;">${escapeHtml(analyticsState.error)}</li>`
+        : recentAuth.length
+            ? recentAuth.map((log) => `
+                <li style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <div>
+                        <b>${escapeHtml(log.email || "Unknown")}</b>
+                        <span style="color:#64748b;font-size:12px;"> (${escapeHtml(log.provider || "password")})</span>
+                        <div style="font-size:12px;color:#64748b;margin-top:2px;">Login: ${escapeHtml(formatDateTime(log.loginTimestamp))}${log.logoutTimestamp ? " | Logout: " + escapeHtml(formatDateTime(log.logoutTimestamp)) : ""}</div>
+                    </div>
+                    <div style="display:flex;gap:6px;align-items:center;">
+                        ${renderOutcomeBadge(log.outcome, log.failureReason)}
+                        ${renderSessionBadge(log.sessionStatus)}
+                    </div>
+                </li>
+            `).join("")
+            : "<li>No authentication activities recorded yet</li>";
+
+    return `${statusBanner}
+    <div class="overview-grid">
+        <div class="mini-card">
+            <h3>Latest Appointments</h3>
+            <ul class="mini-list">${apptList}</ul>
+        </div>
+        <div class="mini-card">
+            <h3>Latest Medicine Orders</h3>
+            <ul class="mini-list">${orderList}</ul>
+        </div>
+        <div class="mini-card">
+            <h3>Latest Lab Bookings</h3>
+            <ul class="mini-list">${labList}</ul>
+        </div>
+        <div class="mini-card">
+            <h3>Emergency Ambulance Alerts</h3>
+            <ul class="mini-list">${emergencyList}</ul>
+        </div>
+        <div class="mini-card">
+            <h3>Recent Contact Messages</h3>
+            <ul class="mini-list">${msgList}</ul>
+        </div>
+    </div>
+
+    <div class="auth-analytics-section">
+        <div class="section-heading">
+            <h3>Authentication &amp; Security Analytics</h3>
+            <button class="btn btn-secondary btn-sm" onclick="loadAuthAnalytics()">Refresh Analytics</button>
+        </div>
+
+        <div class="auth-kpi-grid">
+            <div class="auth-kpi-card" style="cursor:pointer;" onclick="switchTab('user_management')">
+                <h4>Total Registered Users</h4>
+                <div class="kpi-value">${escapeHtml(a.totalUsers ?? 0)}</div>
+            </div>
+            <div class="auth-kpi-card active-sess" style="cursor:pointer;" onclick="switchTab('auth_logs')">
+                <h4>Active Sessions</h4>
+                <div class="kpi-value">${escapeHtml(a.activeSessions ?? 0)}</div>
+            </div>
+            <div class="auth-kpi-card success-login" style="cursor:pointer;" onclick="switchTab('auth_logs')">
+                <h4>Successful Logins</h4>
+                <div class="kpi-value">${escapeHtml(a.successfulLogins ?? 0)}</div>
+            </div>
+            <div class="auth-kpi-card failed-login" style="cursor:pointer;" onclick="switchTab('auth_logs')">
+                <h4>Failed Login Attempts</h4>
+                <div class="kpi-value">${escapeHtml(a.failedLogins ?? 0)}</div>
+            </div>
+        </div>
+
+        <div class="mini-card">
+            <h3>Recent Authentication Activities</h3>
+            <ul class="mini-list">${authActivityHtml}</ul>
+        </div>
+    </div>`;
+}
+
+function renderUserManagementHtml() {
+    const startItem = userMgmtState.total === 0 ? 0 : (userMgmtState.page - 1) * userMgmtState.limit + 1;
+    const endItem = Math.min(userMgmtState.total, userMgmtState.page * userMgmtState.limit);
+
+    let tableContent = "";
+    if (userMgmtState.loading) {
+        tableContent = `<div class="table-wrap"><table><tbody><tr><td class="empty-row">Loading Firebase Authentication users...</td></tr></tbody></table></div>`;
+    } else if (userMgmtState.error) {
+        tableContent = `<div class="table-wrap"><table><tbody><tr><td class="empty-row" style="color:#b91c1c;">${escapeHtml(userMgmtState.error)}</td></tr></tbody></table></div>`;
+    } else if (userMgmtState.users.length === 0) {
+        tableContent = `<div class="table-wrap"><table><tbody><tr><td class="empty-row">No matching users found.</td></tr></tbody></table></div>`;
+    } else {
+        const rows = userMgmtState.users.map((u, idx) => {
+            const isSelf = u.uid === currentAdminUid;
+            const isProtectedSuper = Boolean(u.isSuperAdmin);
+            const lockRole = isSelf || isProtectedSuper;
+            const lockStatus = isSelf || isProtectedSuper;
+            const roleOptions = ["admin", "doctor", "patient", "staff"]
+                .map((r) => `<option value="${r}" ${u.role === r ? "selected" : ""}>${r.charAt(0).toUpperCase() + r.slice(1)}</option>`)
+                .join("");
+
+            const statusPill = u.disabled
+                ? `<span class="pill pill-danger">Disabled</span>`
+                : `<span class="pill pill-success">Active</span>`;
+
+            const toggleBtnLabel = u.disabled ? "Enable" : "Disable";
+            const toggleBtnClass = u.disabled ? "btn-primary" : "btn-danger";
+            const roleBadgeHtml = isProtectedSuper
+                ? `<span class="pill pill-danger">Super Admin</span>`
+                : renderRoleBadge(u.role);
+
+            return `<tr>
+                <td>${startItem + idx}</td>
+                <td>
+                    <span class="uid-code" title="${escapeHtml(u.uid)}">${escapeHtml(u.uid)}</span>
+                    <button class="btn btn-secondary btn-sm" onclick="copyText('${escapeHtml(u.uid)}')" title="Copy full UID">Copy</button>
+                </td>
+                <td>${escapeHtml(u.fullName)}</td>
+                <td>${escapeHtml(u.email)}</td>
+                <td>
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                        ${roleBadgeHtml}
+                        <select class="status-select" ${lockRole ? "disabled title='Super Admin or active own session cannot be demoted'" : ""} onchange="changeUserRole('${escapeHtml(u.uid)}', this.value, '${escapeHtml(u.email)}')">
+                            ${roleOptions}
+                        </select>
+                    </div>
+                </td>
+                <td>${escapeHtml(formatDateTime(u.createdAt))}</td>
+                <td>${escapeHtml(u.lastSignInAt ? formatDateTime(u.lastSignInAt) : "Never")}</td>
+                <td>
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                        ${statusPill}
+                        <button class="btn ${toggleBtnClass} btn-sm" ${lockStatus ? "disabled title='Super Admin or active own account cannot be disabled'" : ""} onclick="toggleUserStatus('${escapeHtml(u.uid)}', ${!u.disabled}, '${escapeHtml(u.email)}')">${toggleBtnLabel}</button>
+                    </div>
+                </td>
+            </tr>`;
+        }).join("");
+
+        tableContent = `<div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Firebase UID</th>
+                        <th>Full Name</th>
+                        <th>Email Address</th>
+                        <th>User Role</th>
+                        <th>Created Date</th>
+                        <th>Last Sign-In</th>
+                        <th>Account Status</th>
+                    </tr>
+                </thead>
+                <tbody>${rows}</tbody>
+            </table>
+        </div>`;
+    }
+
+    return `
+        <div class="filter-toolbar">
+            <input type="text" id="um-search" class="search-box" placeholder="Search by UID, name, or email..." value="${escapeHtml(userMgmtState.search)}">
+            <select id="um-role" class="filter-control">
+                <option value="all" ${userMgmtState.role === "all" ? "selected" : ""}>All Roles</option>
+                <option value="admin" ${userMgmtState.role === "admin" ? "selected" : ""}>Admin</option>
+                <option value="doctor" ${userMgmtState.role === "doctor" ? "selected" : ""}>Doctor</option>
+                <option value="patient" ${userMgmtState.role === "patient" ? "selected" : ""}>Patient</option>
+                <option value="staff" ${userMgmtState.role === "staff" ? "selected" : ""}>Staff</option>
+            </select>
+            <select id="um-status" class="filter-control">
+                <option value="all" ${userMgmtState.status === "all" ? "selected" : ""}>All Statuses</option>
+                <option value="active" ${userMgmtState.status === "active" ? "selected" : ""}>Active</option>
+                <option value="disabled" ${userMgmtState.status === "disabled" ? "selected" : ""}>Disabled</option>
+            </select>
+            <select id="um-limit" class="filter-control">
+                <option value="10" ${userMgmtState.limit === 10 ? "selected" : ""}>10 / page</option>
+                <option value="25" ${userMgmtState.limit === 25 ? "selected" : ""}>25 / page</option>
+                <option value="50" ${userMgmtState.limit === 50 ? "selected" : ""}>50 / page</option>
+            </select>
+            <button id="um-refresh" class="btn btn-secondary">Refresh</button>
+        </div>
+
+        ${tableContent}
+
+        <div class="pagination-bar">
+            <span>Showing ${startItem}–${endItem} of ${userMgmtState.total} users</span>
+            <div class="pagination-actions">
+                <button id="um-prev" class="btn btn-secondary btn-sm" ${userMgmtState.page <= 1 ? "disabled" : ""}>Previous</button>
+                <span>Page ${userMgmtState.page} of ${userMgmtState.totalPages}</span>
+                <button id="um-next" class="btn btn-secondary btn-sm" ${userMgmtState.page >= userMgmtState.totalPages ? "disabled" : ""}>Next</button>
+            </div>
+        </div>
+    `;
+}
+
+function bindUserManagementControls() {
+    const searchEl = document.getElementById("um-search");
+    const roleEl = document.getElementById("um-role");
+    const statusEl = document.getElementById("um-status");
+    const limitEl = document.getElementById("um-limit");
+    const refreshEl = document.getElementById("um-refresh");
+    const prevEl = document.getElementById("um-prev");
+    const nextEl = document.getElementById("um-next");
+
+    if (searchEl) {
+        searchEl.addEventListener("input", () => {
+            userMgmtState.search = searchEl.value.trim();
+            userMgmtState.page = 1;
+            clearTimeout(userSearchTimer);
+            userSearchTimer = setTimeout(loadUsers, 260);
+        });
+    }
+    if (roleEl) {
+        roleEl.addEventListener("change", () => {
+            userMgmtState.role = roleEl.value;
+            userMgmtState.page = 1;
+            loadUsers();
+        });
+    }
+    if (statusEl) {
+        statusEl.addEventListener("change", () => {
+            userMgmtState.status = statusEl.value;
+            userMgmtState.page = 1;
+            loadUsers();
+        });
+    }
+    if (limitEl) {
+        limitEl.addEventListener("change", () => {
+            userMgmtState.limit = parseInt(limitEl.value, 10) || 10;
+            userMgmtState.page = 1;
+            loadUsers();
+        });
+    }
+    if (refreshEl) refreshEl.addEventListener("click", loadUsers);
+    if (prevEl) {
+        prevEl.addEventListener("click", () => {
+            if (userMgmtState.page > 1) {
+                userMgmtState.page -= 1;
+                loadUsers();
+            }
+        });
+    }
+    if (nextEl) {
+        nextEl.addEventListener("click", () => {
+            if (userMgmtState.page < userMgmtState.totalPages) {
+                userMgmtState.page += 1;
+                loadUsers();
+            }
+        });
+    }
+}
+
+function renderAuthLogsHtml() {
+    const startItem = authLogsState.total === 0 ? 0 : (authLogsState.page - 1) * authLogsState.limit + 1;
+    const endItem = Math.min(authLogsState.total, authLogsState.page * authLogsState.limit);
+
+    let tableContent = "";
+    if (authLogsState.loading) {
+        tableContent = `<div class="table-wrap"><table><tbody><tr><td class="empty-row">Loading Firestore authentication logs...</td></tr></tbody></table></div>`;
+    } else if (authLogsState.error) {
+        tableContent = `<div class="table-wrap"><table><tbody><tr><td class="empty-row" style="color:#b91c1c;">${escapeHtml(authLogsState.error)}</td></tr></tbody></table></div>`;
+    } else if (authLogsState.logs.length === 0) {
+        tableContent = `<div class="table-wrap"><table><tbody><tr><td class="empty-row">No authentication logs match the current filters.</td></tr></tbody></table></div>`;
+    } else {
+        const rows = authLogsState.logs.map((log, idx) => `
+            <tr>
+                <td>${startItem + idx}</td>
+                <td>${log.uid ? `<span class="uid-code" title="${escapeHtml(log.uid)}">${escapeHtml(log.uid)}</span>` : `<span class="pill pill-muted">Unregistered</span>`}</td>
+                <td>${escapeHtml(log.email || "N/A")}</td>
+                <td>${escapeHtml(formatDateTime(log.loginTimestamp))}</td>
+                <td>${escapeHtml(log.logoutTimestamp ? formatDateTime(log.logoutTimestamp) : "—")}</td>
+                <td>${renderOutcomeBadge(log.outcome, log.failureReason)}</td>
+                <td>${escapeHtml(log.provider || "password")}</td>
+                <td>${renderSessionBadge(log.sessionStatus)}</td>
+            </tr>
+        `).join("");
+
+        tableContent = `<div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>User UID</th>
+                        <th>User Email</th>
+                        <th>Login Timestamp</th>
+                        <th>Logout Timestamp</th>
+                        <th>Login Result</th>
+                        <th>Auth Provider</th>
+                        <th>Session Status</th>
+                    </tr>
+                </thead>
+                <tbody>${rows}</tbody>
+            </table>
+        </div>`;
+    }
+
+    return `
+        <div class="filter-toolbar">
+            <input type="text" id="al-search" class="search-box" placeholder="Search by UID, email, or provider..." value="${escapeHtml(authLogsState.search)}">
+            <select id="al-outcome" class="filter-control">
+                <option value="all" ${authLogsState.outcome === "all" ? "selected" : ""}>All Results</option>
+                <option value="success" ${authLogsState.outcome === "success" ? "selected" : ""}>Success</option>
+                <option value="failure" ${authLogsState.outcome === "failure" ? "selected" : ""}>Failure</option>
+            </select>
+            <select id="al-session" class="filter-control">
+                <option value="all" ${authLogsState.sessionStatus === "all" ? "selected" : ""}>All Sessions</option>
+                <option value="Active" ${authLogsState.sessionStatus === "Active" ? "selected" : ""}>Active</option>
+                <option value="Logged Out" ${authLogsState.sessionStatus === "Logged Out" ? "selected" : ""}>Logged Out</option>
+                <option value="Failed" ${authLogsState.sessionStatus === "Failed" ? "selected" : ""}>Failed</option>
+            </select>
+            <label style="font-size:12px;color:#475569;">From:
+                <input type="date" id="al-start" class="filter-control" value="${escapeHtml(authLogsState.startDate)}">
+            </label>
+            <label style="font-size:12px;color:#475569;">To:
+                <input type="date" id="al-end" class="filter-control" value="${escapeHtml(authLogsState.endDate)}">
+            </label>
+            <button id="al-clear" class="btn btn-secondary">Reset</button>
+            <button id="al-refresh" class="btn btn-primary">Refresh</button>
+        </div>
+
+        ${tableContent}
+
+        <div class="pagination-bar">
+            <span>Showing ${startItem}–${endItem} of ${authLogsState.total} events</span>
+            <div class="pagination-actions">
+                <button id="al-prev" class="btn btn-secondary btn-sm" ${authLogsState.page <= 1 ? "disabled" : ""}>Previous</button>
+                <span>Page ${authLogsState.page} of ${authLogsState.totalPages}</span>
+                <button id="al-next" class="btn btn-secondary btn-sm" ${authLogsState.page >= authLogsState.totalPages ? "disabled" : ""}>Next</button>
+            </div>
+        </div>
+    `;
+}
+
+function bindAuthLogsControls() {
+    const searchEl = document.getElementById("al-search");
+    const outcomeEl = document.getElementById("al-outcome");
+    const sessionEl = document.getElementById("al-session");
+    const startEl = document.getElementById("al-start");
+    const endEl = document.getElementById("al-end");
+    const clearEl = document.getElementById("al-clear");
+    const refreshEl = document.getElementById("al-refresh");
+    const prevEl = document.getElementById("al-prev");
+    const nextEl = document.getElementById("al-next");
+
+    if (searchEl) {
+        searchEl.addEventListener("input", () => {
+            authLogsState.search = searchEl.value.trim();
+            authLogsState.page = 1;
+            clearTimeout(logsSearchTimer);
+            logsSearchTimer = setTimeout(loadAuthLogs, 260);
+        });
+    }
+    if (outcomeEl) {
+        outcomeEl.addEventListener("change", () => {
+            authLogsState.outcome = outcomeEl.value;
+            authLogsState.page = 1;
+            loadAuthLogs();
+        });
+    }
+    if (sessionEl) {
+        sessionEl.addEventListener("change", () => {
+            authLogsState.sessionStatus = sessionEl.value;
+            authLogsState.page = 1;
+            loadAuthLogs();
+        });
+    }
+    if (startEl) {
+        startEl.addEventListener("change", () => {
+            authLogsState.startDate = startEl.value;
+            authLogsState.page = 1;
+            loadAuthLogs();
+        });
+    }
+    if (endEl) {
+        endEl.addEventListener("change", () => {
+            authLogsState.endDate = endEl.value;
+            authLogsState.page = 1;
+            loadAuthLogs();
+        });
+    }
+    if (clearEl) {
+        clearEl.addEventListener("click", () => {
+            authLogsState.search = "";
+            authLogsState.outcome = "all";
+            authLogsState.sessionStatus = "all";
+            authLogsState.startDate = "";
+            authLogsState.endDate = "";
+            authLogsState.page = 1;
+            loadAuthLogs();
+        });
+    }
+    if (refreshEl) refreshEl.addEventListener("click", loadAuthLogs);
+    if (prevEl) {
+        prevEl.addEventListener("click", () => {
+            if (authLogsState.page > 1) {
+                authLogsState.page -= 1;
+                loadAuthLogs();
+            }
+        });
+    }
+    if (nextEl) {
+        nextEl.addEventListener("click", () => {
+            if (authLogsState.page < authLogsState.totalPages) {
+                authLogsState.page += 1;
+                loadAuthLogs();
+            }
+        });
+    }
+}
+
+async function loadPayments() {
+    if (!isVerifiedAdmin) return;
+    paymentsState.loading = true;
+    paymentsState.error = null;
+    if (currentTab === "payments") renderCurrentTab();
+
+    try {
+        const params = new URLSearchParams({
+            search: paymentsState.search,
+            status: paymentsState.status,
+            startDate: paymentsState.startDate,
+            endDate: paymentsState.endDate,
+            page: String(paymentsState.page),
+            limit: String(paymentsState.limit)
+        });
+        const data = await adminFetch("/api/admin/payments?" + params.toString());
+        paymentsState.payments = data.payments || [];
+        paymentsState.total = data.total || 0;
+        paymentsState.page = data.page || 1;
+        paymentsState.totalPages = data.totalPages || 1;
+        paymentsState.analytics = data.analytics || paymentsState.analytics;
+        const pBadge = document.getElementById("badge-payments");
+        if (pBadge) pBadge.textContent = paymentsState.analytics.totalRecords ?? paymentsState.total;
+    } catch (err) {
+        paymentsState.error = err.message;
+    } finally {
+        paymentsState.loading = false;
+        if (currentTab === "payments") renderCurrentTab();
+    }
+}
+
+function renderPaymentStatusBadge(status) {
+    const s = String(status || "Pending");
+    if (s === "Paid") return `<span class="pill pill-success">Paid</span>`;
+    if (s === "Pending") return `<span class="pill pill-warn">Pending</span>`;
+    if (s === "Failed") return `<span class="pill pill-danger">Failed</span>`;
+    if (s === "Refunded" || s === "Partially Refunded") return `<span class="pill pill-info">${escapeHtml(s)}</span>`;
+    return `<span class="pill pill-muted">${escapeHtml(s)}</span>`;
+}
+
+function renderPaymentsHtml() {
+    const a = paymentsState.analytics || {};
+    const startItem = paymentsState.total === 0 ? 0 : (paymentsState.page - 1) * paymentsState.limit + 1;
+    const endItem = Math.min(paymentsState.total, paymentsState.page * paymentsState.limit);
+
+    const gatewayPill = a.razorpayConfigured
+        ? `<span class="pill pill-success">Razorpay ${escapeHtml((a.razorpayMode || "test").toUpperCase())} Connected</span>`
+        : `<span class="pill pill-danger">Razorpay Keys Missing</span>`;
+    const webhookPill = a.webhookConfigured
+        ? `<span class="pill pill-info">Webhook Secret Configured</span>`
+        : `<span class="pill pill-warn">Webhook Secret Not Set</span>`;
+
+    let tableContent = "";
+    if (paymentsState.loading) {
+        tableContent = `<div class="table-wrap"><table><tbody><tr><td class="empty-row">Loading Razorpay &amp; Firebase payment records...</td></tr></tbody></table></div>`;
+    } else if (paymentsState.error) {
+        tableContent = `<div class="table-wrap"><table><tbody><tr><td class="empty-row" style="color:#b91c1c;">${escapeHtml(paymentsState.error)}</td></tr></tbody></table></div>`;
+    } else if (paymentsState.payments.length === 0) {
+        tableContent = `<div class="table-wrap"><table><tbody><tr><td class="empty-row">No payment transactions match the current filters.</td></tr></tbody></table></div>`;
+    } else {
+        const rows = paymentsState.payments.map((p, idx) => `
+            <tr>
+                <td>${startItem + idx}</td>
+                <td>${escapeHtml(p.patientName || "Patient")}</td>
+                <td>${escapeHtml(p.patientEmail || "N/A")}</td>
+                <td>${p.uid ? `<span class="uid-code" title="${escapeHtml(p.uid)}">${escapeHtml(p.uid)}</span>` : "—"}</td>
+                <td><b>₹${escapeHtml(p.amountInr ?? 0)}</b></td>
+                <td>
+                    <div>${escapeHtml(p.purpose || "Service")}</div>
+                    <small style="color:#64748b;">${escapeHtml(p.summary || "")}</small>
+                </td>
+                <td><span class="uid-code" title="${escapeHtml(p.razorpayOrderId || "")}">${escapeHtml(p.razorpayOrderId || "—")}</span></td>
+                <td>${p.razorpayPaymentId ? `<span class="uid-code" title="${escapeHtml(p.razorpayPaymentId)}">${escapeHtml(p.razorpayPaymentId)}</span>` : "—"}</td>
+                <td>${escapeHtml(formatDateTime(p.paidAtIso || p.createdAtIso || p.createdAt))}</td>
+                <td>${escapeHtml(p.method ? p.method.toUpperCase() : "—")}</td>
+                <td>${renderPaymentStatusBadge(p.status)}</td>
+                <td><button class="btn btn-primary btn-sm" onclick="openPaymentDetailsModal('${escapeHtml(p.id || p.razorpayPaymentId || p.orderId)}')">Details</button></td>
+            </tr>
+        `).join("");
+
+        tableContent = `<div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Patient Name</th>
+                        <th>Email</th>
+                        <th>Patient UID</th>
+                        <th>Amount</th>
+                        <th>Purpose</th>
+                        <th>Razorpay Order ID</th>
+                        <th>Razorpay Payment ID</th>
+                        <th>Date &amp; Time</th>
+                        <th>Method</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>${rows}</tbody>
+            </table>
+        </div>`;
+    }
+
+    return `
+        <div class="section-heading" style="margin-bottom:16px;">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                ${gatewayPill}
+                ${webhookPill}
+            </div>
+            <button class="btn btn-secondary btn-sm" onclick="exportCurrentTabCsv()">Export Payment CSV</button>
+        </div>
+
+        <div class="auth-kpi-grid">
+            <div class="auth-kpi-card success-login">
+                <h4>Total Collections</h4>
+                <div class="kpi-value">₹${escapeHtml(a.totalCollectionsInr ?? 0)}</div>
+            </div>
+            <div class="auth-kpi-card active-sess">
+                <h4>Successful Transactions</h4>
+                <div class="kpi-value">${escapeHtml(a.successfulTransactions ?? 0)}</div>
+            </div>
+            <div class="auth-kpi-card" style="border-left-color:#f59e0b;">
+                <h4>Pending Payments</h4>
+                <div class="kpi-value">${escapeHtml(a.pendingPayments ?? 0)}</div>
+            </div>
+            <div class="auth-kpi-card failed-login">
+                <h4>Failed Payments</h4>
+                <div class="kpi-value">${escapeHtml(a.failedPayments ?? 0)}</div>
+            </div>
+            <div class="auth-kpi-card" style="border-left-color:#8b5cf6;">
+                <h4>Refund Totals (${escapeHtml(a.refundCount ?? 0)})</h4>
+                <div class="kpi-value">₹${escapeHtml(a.totalRefundsInr ?? 0)}</div>
+            </div>
+        </div>
+
+        <div class="filter-toolbar">
+            <input type="text" id="pay-search" class="search-box" placeholder="Search name, email, UID, Order/Payment ID..." value="${escapeHtml(paymentsState.search)}">
+            <select id="pay-status" class="filter-control">
+                <option value="all" ${paymentsState.status === "all" ? "selected" : ""}>All Statuses</option>
+                <option value="Paid" ${paymentsState.status === "Paid" ? "selected" : ""}>Paid</option>
+                <option value="Pending" ${paymentsState.status === "Pending" ? "selected" : ""}>Pending</option>
+                <option value="Failed" ${paymentsState.status === "Failed" ? "selected" : ""}>Failed</option>
+                <option value="Refunded" ${paymentsState.status === "Refunded" ? "selected" : ""}>Refunded</option>
+                <option value="Partially Refunded" ${paymentsState.status === "Partially Refunded" ? "selected" : ""}>Partially Refunded</option>
+            </select>
+            <label style="font-size:12px;color:#475569;">From:
+                <input type="date" id="pay-start" class="filter-control" value="${escapeHtml(paymentsState.startDate)}">
+            </label>
+            <label style="font-size:12px;color:#475569;">To:
+                <input type="date" id="pay-end" class="filter-control" value="${escapeHtml(paymentsState.endDate)}">
+            </label>
+            <button id="pay-clear" class="btn btn-secondary">Reset</button>
+            <button id="pay-refresh" class="btn btn-primary">Refresh</button>
+        </div>
+
+        ${tableContent}
+
+        <div class="pagination-bar">
+            <span>Showing ${startItem}–${endItem} of ${paymentsState.total} transactions</span>
+            <div class="pagination-actions">
+                <button id="pay-prev" class="btn btn-secondary btn-sm" ${paymentsState.page <= 1 ? "disabled" : ""}>Previous</button>
+                <span>Page ${paymentsState.page} of ${paymentsState.totalPages}</span>
+                <button id="pay-next" class="btn btn-secondary btn-sm" ${paymentsState.page >= paymentsState.totalPages ? "disabled" : ""}>Next</button>
+            </div>
+        </div>
+    `;
+}
+
+function bindPaymentsControls() {
+    const searchEl = document.getElementById("pay-search");
+    const statusEl = document.getElementById("pay-status");
+    const startEl = document.getElementById("pay-start");
+    const endEl = document.getElementById("pay-end");
+    const clearEl = document.getElementById("pay-clear");
+    const refreshEl = document.getElementById("pay-refresh");
+    const prevEl = document.getElementById("pay-prev");
+    const nextEl = document.getElementById("pay-next");
+
+    if (searchEl) {
+        searchEl.addEventListener("input", () => {
+            paymentsState.search = searchEl.value.trim();
+            paymentsState.page = 1;
+            clearTimeout(paymentsSearchTimer);
+            paymentsSearchTimer = setTimeout(loadPayments, 260);
+        });
+    }
+    if (statusEl) {
+        statusEl.addEventListener("change", () => {
+            paymentsState.status = statusEl.value;
+            paymentsState.page = 1;
+            loadPayments();
+        });
+    }
+    if (startEl) {
+        startEl.addEventListener("change", () => {
+            paymentsState.startDate = startEl.value;
+            paymentsState.page = 1;
+            loadPayments();
+        });
+    }
+    if (endEl) {
+        endEl.addEventListener("change", () => {
+            paymentsState.endDate = endEl.value;
+            paymentsState.page = 1;
+            loadPayments();
+        });
+    }
+    if (clearEl) {
+        clearEl.addEventListener("click", () => {
+            paymentsState.search = "";
+            paymentsState.status = "all";
+            paymentsState.startDate = "";
+            paymentsState.endDate = "";
+            paymentsState.page = 1;
+            loadPayments();
+        });
+    }
+    if (refreshEl) refreshEl.addEventListener("click", loadPayments);
+    if (prevEl) {
+        prevEl.addEventListener("click", () => {
+            if (paymentsState.page > 1) {
+                paymentsState.page -= 1;
+                loadPayments();
+            }
+        });
+    }
+    if (nextEl) {
+        nextEl.addEventListener("click", () => {
+            if (paymentsState.page < paymentsState.totalPages) {
+                paymentsState.page += 1;
+                loadPayments();
+            }
+        });
+    }
+}
+
+async function openPaymentDetailsModal(orderId) {
+    try {
+        Swal.fire({ title: "Loading Payment Details...", allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+        const detail = await adminFetch(`/api/admin/payments/${encodeURIComponent(orderId)}`);
+        const p = detail.payment || {};
+        const caps = detail.capabilities || {};
+
+        const html = `
+            <div style="text-align:left;font-size:13px;line-height:1.6;color:#334155;">
+                <p><b>Status:</b> ${renderPaymentStatusBadge(p.status)} ${p.webhookConfirmed ? `<span class="pill pill-info">Webhook Verified</span>` : ""}</p>
+                <p><b>Patient:</b> ${escapeHtml(p.patientName || "N/A")} (${escapeHtml(p.patientEmail || "N/A")})</p>
+                <p><b>Patient UID:</b> <code>${escapeHtml(p.uid || "N/A")}</code></p>
+                <p><b>Purpose:</b> ${escapeHtml(p.purpose || "")} — ${escapeHtml(p.summary || "")}</p>
+                <p><b>Amount:</b> ₹${escapeHtml(p.amountInr ?? 0)} (${escapeHtml(p.currency || "INR")}) | <b>Mode:</b> ${escapeHtml((p.paymentMode || "test").toUpperCase())}</p>
+                <p><b>Razorpay Order ID:</b> <code>${escapeHtml(p.razorpayOrderId || "—")}</code></p>
+                <p><b>Razorpay Payment ID:</b> <code>${escapeHtml(p.razorpayPaymentId || "—")}</code></p>
+                <p><b>Method:</b> ${escapeHtml(p.method ? p.method.toUpperCase() : "Unavailable")}</p>
+                <p><b>Created:</b> ${escapeHtml(formatDateTime(p.createdAtIso || p.createdAt))}</p>
+                ${p.paidAtIso ? `<p><b>Verified Paid At:</b> ${escapeHtml(formatDateTime(p.paidAtIso))}</p>` : ""}
+                ${p.failureReason ? `<p style="color:#b91c1c;"><b>Failure Reason:</b> ${escapeHtml(p.failureReason)}</p>` : ""}
+                ${p.refundAmountInr > 0 ? `<p style="color:#1e40af;"><b>Refunded:</b> ₹${escapeHtml(p.refundAmountInr)} (Refund ID: <code>${escapeHtml(p.refundId || "—")}</code>)</p>` : ""}
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
+                    ${caps.syncEnabled ? `<button type="button" class="btn btn-primary btn-sm" onclick="syncRazorpayPayment('${escapeHtml(p.razorpayOrderId || p.orderId)}')">Sync Status with Razorpay</button>` : ""}
+                    ${caps.refundEnabled ? `<button type="button" class="btn btn-danger btn-sm" onclick="issueRazorpayRefund('${escapeHtml(p.id || p.razorpayPaymentId || p.orderId)}', ${Number(p.amountInr || 0) - Number(p.refundAmountInr || 0)})">Issue Razorpay Refund</button>` : ""}
+                </div>
+            </div>
+        `;
+
+        Swal.fire({
+            title: "Payment Transaction Details",
+            html,
+            width: 560,
+            confirmButtonText: "Close"
+        });
+    } catch (err) {
+        Swal.fire("Error", err.message, "error");
+    }
+}
+
+async function syncRazorpayPayment(orderId) {
+    try {
+        Swal.fire({ title: "Syncing with Razorpay...", allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+        const result = await adminFetch(`/api/admin/payments/${encodeURIComponent(orderId)}/sync`, { method: "POST" });
+        await Promise.all([loadPayments(), loadHospitalCollections(false)]);
+        Swal.fire("Synced!", `Order ${orderId} current Razorpay status: ${result.status}`, "success");
+    } catch (err) {
+        Swal.fire("Sync Failed", err.message, "error");
+    }
+}
+
+async function issueRazorpayRefund(orderId, maxRemainingInr) {
+    const res = await Swal.fire({
+        title: "Issue Razorpay Refund?",
+        html: `
+            <p style="font-size:13px;color:#475569;margin-bottom:10px;">Remaining refundable balance: <b>₹${escapeHtml(maxRemainingInr)}</b>. This calls the live/test Razorpay Refunds API.</p>
+            <input id="refund-amt" type="number" min="1" max="${escapeHtml(maxRemainingInr)}" value="${escapeHtml(maxRemainingInr)}" class="swal2-input" placeholder="Amount (INR)">
+            <input id="refund-reason" class="swal2-input" placeholder="Reason (e.g. Appointment cancelled)">
+        `,
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonColor: "#ef4444",
+        confirmButtonText: "Process Refund",
+        showLoaderOnConfirm: true,
+        allowOutsideClick: () => !Swal.isLoading(),
+        preConfirm: async () => {
+            const amountInr = Number(document.getElementById("refund-amt").value);
+            const reason = document.getElementById("refund-reason").value.trim();
+            if (!Number.isFinite(amountInr) || amountInr <= 0 || amountInr > maxRemainingInr) {
+                Swal.showValidationMessage(`Enter valid amount between 1 and ${maxRemainingInr}`);
+                return false;
+            }
+            try {
+                return await adminFetch(`/api/admin/payments/${encodeURIComponent(orderId)}/refund`, {
+                    method: "POST",
+                    body: JSON.stringify({ amountInr, reason })
+                });
+            } catch (err) {
+                Swal.showValidationMessage("Refund Failed: " + err.message);
+                return false;
+            }
+        }
+    });
+
+    if (res.isConfirmed && res.value) {
+        await Promise.all([loadPayments(), loadHospitalCollections(false)]);
+        Swal.fire("Refund Processed!", `Refund ID: ${res.value.refundId} (₹${res.value.refundedInr})`, "success");
+    }
+}
+
+async function changeUserRole(uid, newRole, email) {
+    try {
+        await adminFetch(`/api/admin/users/${encodeURIComponent(uid)}/role`, {
+            method: "PATCH",
+            body: JSON.stringify({ role: newRole })
+        });
+        Swal.fire("Role Updated", `${email} is now assigned role "${newRole}".`, "success");
+        loadUsers();
+        loadAuthAnalytics();
+    } catch (err) {
+        Swal.fire("Role Update Failed", err.message, "error");
+        loadUsers();
+    }
+}
+
+async function toggleUserStatus(uid, disableFlag, email) {
+    const actionLabel = disableFlag ? "Disable" : "Enable";
+    const confirm = await Swal.fire({
+        title: `${actionLabel} Account?`,
+        text: `${actionLabel} login access for ${email}?`,
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonColor: disableFlag ? "#ef4444" : "#0284c7",
+        confirmButtonText: `Yes, ${actionLabel}`
+    });
+    if (!confirm.isConfirmed) return;
+
+    try {
+        await adminFetch(`/api/admin/users/${encodeURIComponent(uid)}/status`, {
+            method: "PATCH",
+            body: JSON.stringify({ disabled: disableFlag })
+        });
+        Swal.fire("Status Updated", `Account ${email} is now ${disableFlag ? "Disabled" : "Active"}.`, "success");
+        loadUsers();
+        loadAuthAnalytics();
+    } catch (err) {
+        Swal.fire("Update Failed", err.message, "error");
+    }
+}
+
+function copyText(value) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(value).then(() => {
+            Swal.fire({ toast: true, position: "top-end", icon: "success", title: "UID copied", showConfirmButton: false, timer: 1400 });
+        });
+    }
+}
+
+async function updateStatus(collection, key, newStatus) {
+    try {
+        await adminFetch(`/api/admin/rtdb/${encodeURIComponent(collection)}/${encodeURIComponent(key)}`, {
+            method: "PATCH",
+            body: JSON.stringify({ status: newStatus })
+        });
+        const list = store[collection] || [];
+        const match = list.find((item) => item.key === key);
+        if (match && match.value) {
+            match.value.status = newStatus;
+        }
+        Swal.fire({ toast: true, position: "top-end", icon: "success", title: "Status updated", showConfirmButton: false, timer: 1400 });
+    } catch (err) {
+        Swal.fire("Update Failed", err.message, "error");
+        renderCurrentTab();
+    }
+}
+
+function deleteRecord(collection, key) {
+    Swal.fire({
+        title: "Delete Record?",
+        text: "Yeh record database se permanently delete ho jayega.",
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonColor: "#ef4444",
+        confirmButtonText: "Yes, Delete",
+        showLoaderOnConfirm: true,
+        allowOutsideClick: () => !Swal.isLoading(),
+        preConfirm: async () => {
+            try {
+                await adminFetch(`/api/admin/rtdb/${encodeURIComponent(collection)}/${encodeURIComponent(key)}`, {
+                    method: "DELETE"
+                });
+                return true;
+            } catch (err) {
+                Swal.showValidationMessage("Delete Failed: " + err.message);
+                return false;
+            }
+        }
+    }).then((result) => {
+        if (result.isConfirmed && result.value) {
+            loadHospitalCollections(false);
+            Swal.fire({ toast: true, position: "top-end", icon: "success", title: "Record deleted", showConfirmButton: false, timer: 1400 });
+        }
+    });
+}
+
+function openAddAppointmentModal() {
+    const doctorOptions = doctorsList.length
+        ? `<option value="">-- Select Registered Doctor (Optional) --</option>` +
+          doctorsList.map((d) => `<option value="${escapeHtml(d.uid)}" data-name="${escapeHtml(d.fullName)}">${escapeHtml(d.fullName)}</option>`).join("")
+        : `<option value="">-- Enter Doctor Name Below --</option>`;
+
+    Swal.fire({
+        title: "Add New Appointment",
+        html: `
+            <input id="swal-name" class="swal2-input" placeholder="Patient Name">
+            <input id="swal-phone" class="swal2-input" placeholder="Phone Number">
+            <select id="swal-doctor-uid" class="swal2-input" onchange="const opt=this.options[this.selectedIndex]; const inp=document.getElementById('swal-doctor'); if(opt && opt.dataset && opt.dataset.name && !inp.value.trim()){ inp.value=opt.dataset.name; }">${doctorOptions}</select>
+            <input id="swal-doctor" class="swal2-input" placeholder="Doctor Name (e.g. Dr. John Doe)">
+        `,
+        showCancelButton: true,
+        confirmButtonText: "Save Appointment",
+        showLoaderOnConfirm: true,
+        allowOutsideClick: () => !Swal.isLoading(),
+        preConfirm: async () => {
+            const name = document.getElementById("swal-name").value.trim();
+            const phone = document.getElementById("swal-phone").value.trim();
+            const doctorUid = document.getElementById("swal-doctor-uid").value.trim();
+            const doctor = document.getElementById("swal-doctor").value.trim();
+            if (!name || !phone || !doctor) {
+                Swal.showValidationMessage("Sabhi fields bharna zaroori hai");
+                return false;
+            }
+            try {
+                return await adminFetch("/api/admin/rtdb/appointments", {
+                    method: "POST",
+                    body: JSON.stringify({ name, phone, doctor, doctorUid: doctorUid || undefined, status: "Confirmed" })
+                });
+            } catch (err) {
+                Swal.showValidationMessage("Failed to save: " + err.message);
+                return false;
+            }
+        }
+    }).then((res) => {
+        if (res.isConfirmed && res.value) {
+            loadHospitalCollections(false);
+            Swal.fire("Saved!", "Appointment successfully Firebase me save ho gayi.", "success");
+        }
+    });
+}
+
+async function viewAdminPrescription(key) {
+    try {
+        const user = auth.currentUser;
+        if (!user) throw new Error("Not authenticated");
+        const token = await user.getIdToken();
+        const res = await fetch(`/api/admin/rtdb/uploaded_prescriptions/${encodeURIComponent(key)}/file`, {
+            headers: { "Authorization": "Bearer " + token }
+        });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.error || "Unable to open prescription file");
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        window.open(url, "_blank", "noopener,noreferrer");
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (err) {
+        Swal.fire("Document Error", err.message, "error");
+    }
+}
+
+function openAddDoctorModal() {
+    Swal.fire({
+        title: "Create Verified Doctor Account",
+        html: `
+            <input id="doc-fullname" class="swal2-input" placeholder="Doctor Full Name (e.g. Dr. Priya Sharma)">
+            <input id="doc-email" type="email" class="swal2-input" placeholder="Doctor Email Address">
+            <input id="doc-password" type="password" class="swal2-input" placeholder="Temporary Password (min 6 chars)">
+            <input id="doc-spec" class="swal2-input" placeholder="Specialization (e.g. Cardiology)">
+        `,
+        showCancelButton: true,
+        confirmButtonText: "Create Doctor Account",
+        showLoaderOnConfirm: true,
+        allowOutsideClick: () => !Swal.isLoading(),
+        didOpen: () => {
+            if (window.VITALDESK_PASSWORD) {
+                window.VITALDESK_PASSWORD.enhance(document.getElementById("doc-password"));
+            }
+        },
+        preConfirm: async () => {
+            const fullName = document.getElementById("doc-fullname").value.trim();
+            const email = document.getElementById("doc-email").value.trim();
+            const password = document.getElementById("doc-password").value;
+            const specialization = document.getElementById("doc-spec").value.trim();
+            if (!fullName || !email || password.length < 6) {
+                Swal.showValidationMessage("Name, valid email, and password (min 6 chars) are required");
+                return false;
+            }
+            try {
+                return await adminFetch("/api/admin/doctors", {
+                    method: "POST",
+                    body: JSON.stringify({ fullName, email, password, specialization })
+                });
+            } catch (err) {
+                Swal.showValidationMessage("Failed: " + err.message);
+                return false;
+            }
+        }
+    }).then((res) => {
+        if (res.isConfirmed && res.value) {
+            loadDoctorsList();
+            loadUsers();
+            loadAuthAnalytics();
+            Swal.fire("Doctor Created!", `${res.value.fullName} (${res.value.email}) now has Doctor access.`, "success");
+        }
+    });
+}
+
+async function exportCurrentTabCsv() {
+    if (currentTab === "user_management") {
+        try {
+            const params = new URLSearchParams({
+                search: userMgmtState.search,
+                role: userMgmtState.role,
+                status: userMgmtState.status,
+                page: "1",
+                limit: "100"
+            });
+            const data = await adminFetch("/api/admin/users?" + params.toString());
+            const allUsers = data.users || [];
+            if (!allUsers.length) {
+                Swal.fire("No Data", "No users to export.", "info");
+                return;
+            }
+            const keys = ["uid", "fullName", "email", "role", "createdAt", "lastSignInAt", "status"];
+            const csvLines = [
+                keys.join(","),
+                ...allUsers.map((u) => keys.map((k) => `"${String(u[k] ?? "").replace(/"/g, '""')}"`).join(","))
+            ];
+            downloadCsv("vitaldesk-users.csv", csvLines.join("\n"));
+        } catch (err) {
+            Swal.fire("Export Failed", err.message, "error");
+        }
+        return;
+    }
+
+    if (currentTab === "payments") {
+        try {
+            const params = new URLSearchParams({
+                search: paymentsState.search,
+                status: paymentsState.status,
+                startDate: paymentsState.startDate,
+                endDate: paymentsState.endDate,
+                page: "1",
+                limit: "500"
+            });
+            const data = await adminFetch("/api/admin/payments?" + params.toString());
+            const allPayments = data.payments || [];
+            if (!allPayments.length) {
+                Swal.fire("No Data", "No payment transactions to export.", "info");
+                return;
+            }
+            const keys = [
+                "orderId", "razorpayOrderId", "razorpayPaymentId", "uid", "patientName",
+                "patientEmail", "amountInr", "purpose", "summary", "method", "status",
+                "refundAmountInr", "refundId", "paidAtIso", "createdAtIso"
+            ];
+            const csvLines = [
+                keys.join(","),
+                ...allPayments.map((p) => keys.map((k) => `"${String(p[k] ?? "").replace(/"/g, '""')}"`).join(","))
+            ];
+            downloadCsv("vitaldesk-payments.csv", csvLines.join("\n"));
+        } catch (err) {
+            Swal.fire("Export Failed", err.message, "error");
+        }
+        return;
+    }
+
+    if (currentTab === "auth_logs") {
+        try {
+            const params = new URLSearchParams({
+                search: authLogsState.search,
+                outcome: authLogsState.outcome,
+                sessionStatus: authLogsState.sessionStatus,
+                startDate: authLogsState.startDate,
+                endDate: authLogsState.endDate,
+                page: "1",
+                limit: "100"
+            });
+            const data = await adminFetch("/api/admin/auth-logs?" + params.toString());
+            const allLogs = data.logs || [];
+            if (!allLogs.length) {
+                Swal.fire("No Data", "No authentication logs to export.", "info");
+                return;
+            }
+            const keys = ["uid", "email", "loginTimestamp", "logoutTimestamp", "outcome", "failureReason", "provider", "sessionStatus"];
+            const csvLines = [
+                keys.join(","),
+                ...allLogs.map((l) => keys.map((k) => `"${String(l[k] ?? "").replace(/"/g, '""')}"`).join(","))
+            ];
+            downloadCsv("vitaldesk-auth-logs.csv", csvLines.join("\n"));
+        } catch (err) {
+            Swal.fire("Export Failed", err.message, "error");
+        }
+        return;
+    }
+
+    const target = currentTab === "overview" ? "appointments" : currentTab;
+    const records = store[target] || [];
+    if (records.length === 0) {
+        Swal.fire("No Data", "Export karne ke liye koi record nahi hai.", "info");
+        return;
+    }
+
+    const keys = Array.from(new Set(records.flatMap((r) => Object.keys(r.value))));
+    const csvLines = [
+        keys.join(","),
+        ...records.map((r) =>
+            keys.map((k) => `"${String(r.value[k] ?? "").replace(/"/g, '""')}"`).join(",")
+        )
+    ];
+    downloadCsv(`vitaldesk-${target}.csv`, csvLines.join("\n"));
+}
+
+function downloadCsv(filename, content) {
+    const blob = new Blob([content], { type: "text/csv;charset=utf-8;" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = filename;
+    link.click();
+    URL.revokeObjectURL(link.href);
+}
+
+async function logoutAdmin() {
+    try {
+        if (auth.currentUser) {
+            const idToken = await auth.currentUser.getIdToken();
+            const logId = sessionStorage.getItem("vitaldesk_auth_log_id") || localStorage.getItem("vitaldesk_auth_log_id") || "";
+            await fetch("/api/auth/logout-event", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer " + idToken
+                },
+                body: JSON.stringify({ logId })
+            }).catch(() => {});
+        }
+    } finally {
+        sessionStorage.removeItem("vitaldesk_auth_log_id");
+        localStorage.removeItem("vitaldesk_auth_log_id");
+        await auth.signOut();
+        window.location.href = "login.html";
+    }
+}
+</script>
+
+</body>
+</html>

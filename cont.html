@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Contact Us | DocTery</title>
+<style>
+    @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500&family=Poppins:wght@400;600&display=swap');
+
+    body, html {
+        height: 100%;
+        margin: 0;
+        font-family: 'Poppins', sans-serif;
+        background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        overflow: hidden;
+    }
+
+    /* Glowing overlay effect */
+    body::before {
+        content: "";
+        position: absolute;
+        top:0; left:0; right:0; bottom:0;
+        opacity: 0.3;
+        z-index: 0;
+        filter: brightness(0.5) blur(2px);
+    }
+
+    .contact-card {
+        position: relative;
+        z-index: 1;
+        background: rgba(10, 25, 50, 0.8);
+        border-radius: 25px;
+        padding: 40px;
+        width: 400px;
+        box-shadow: 0 0 30px #00f0ff, 0 0 60px #ff00ff;
+        text-align: center;
+        border: 2px solid rgba(0,255,255,0.4);
+    }
+
+    .contact-card h2 {
+        color: #00f0ff;
+        font-family: 'Orbitron', sans-serif;
+        font-size: 32px;
+        margin-bottom: 30px;
+        text-shadow: 0 0 10px #00f0ff, 0 0 20px #ff00ff;
+    }
+
+    .contact-card input, .contact-card textarea {
+        width: 100%;
+        padding: 15px;
+        margin: 10px 0;
+        border-radius: 15px;
+        border: none;
+        background: rgba(255,255,255,0.1);
+        color: #fff;
+        font-size: 16px;
+        box-shadow: 0 0 10px rgba(0,255,255,0.3);
+    }
+
+    .contact-card input::placeholder, .contact-card textarea::placeholder {
+        color: rgba(255,255,255,0.7);
+    }
+
+    .contact-card input:focus, .contact-card textarea:focus {
+        outline: none;
+        background: rgba(255,255,255,0.2);
+        box-shadow: 0 0 20px #00f0ff, 0 0 30px #ff00ff;
+    }
+
+    .contact-card button {
+        margin-top: 15px;
+        padding: 15px 30px;
+        border-radius: 25px;
+        border: none;
+        background: linear-gradient(90deg, #00f0ff, #ff00ff);
+        color: #fff;
+        font-size: 16px;
+        font-weight: 600;
+        cursor: pointer;
+        box-shadow: 0 0 15px #00f0ff, 0 0 25px #ff00ff;
+        transition: 0.3s;
+    }
+
+    .contact-card button:hover {
+        box-shadow: 0 0 30px #00f0ff, 0 0 50px #ff00ff;
+        transform: scale(1.05);
+    }
+
+    .contact-info {
+        margin-top: 20px;
+        font-size: 14px;
+        color: #fff;
+        text-shadow: 0 0 5px #00f0ff;
+    }
+
+    .contact-info p {
+        margin: 5px 0;
+    }
+
+    @media screen and (max-width: 480px) {
+        .contact-card {
+            width: 90%;
+            padding: 30px;
+        }
+
+        .contact-card h2 {
+            font-size: 28px;
+        }
+    }
+</style>
+</head>
+<body>
+
+<div class="contact-card">
+    <h2>Contact Us</h2>
+    <form>
+        <input type="text" name="name" placeholder="Your Name" required>
+        <input type="email" name="email" placeholder="Your Email" required>
+        <textarea name="message" rows="5" placeholder="Your Message" required></textarea>
+        <button type="submit">Send Message</button>
+    </form>
+    <div class="contact-info">
+        <p>📍 123, AJ Street, Hyderabad</p>
+        <p>📞 +91 9876543210</p>
+        <p>✉ support@doctery.com</p>
+    </div>
+</div>
+<script>
+    // Submit Contact message via validated, rate-limited backend API (no public RTDB writes)
+    const contactForm = document.querySelector('form');
+
+    contactForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const name = contactForm['name'].value.trim();
+        const email = contactForm['email'].value.trim();
+        const message = contactForm['message'].value.trim();
+        const btn = contactForm.querySelector('button[type="submit"]');
+        btn.disabled = true;
+
+        try {
+            const res = await fetch('/api/public/contact', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, email, message })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                alert("Error: " + (data.error || "Unable to send message."));
+                return;
+            }
+            alert("🚀 Message Sent Successfully! We will contact you soon.");
+            contactForm.reset();
+        } catch (error) {
+            alert("Network Error: " + error.message);
+        } finally {
+            btn.disabled = false;
+        }
+    });
+</script>
+</body>
+</html>

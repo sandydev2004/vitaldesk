@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Book Appointment</title>
+
+<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="auth-guard.js"></script>
+
+<style>
+body{
+    margin:0;
+    font-family:Arial;
+    background:linear-gradient(135deg,#667eea,#764ba2);
+}
+
+/* Container */
+.container{
+    width:40%;
+    margin:80px auto;
+    background:white;
+    padding:30px;
+    border-radius:12px;
+    box-shadow:0 10px 30px rgba(0,0,0,0.3);
+}
+
+h2{
+    text-align:center;
+    margin-bottom:20px;
+}
+
+/* Inputs */
+input,select{
+    width:100%;
+    padding:12px;
+    margin:10px 0;
+    border:1px solid #ccc;
+    border-radius:6px;
+}
+
+/* Button */
+button{
+    width:100%;
+    padding:12px;
+    background:#2c3e50;
+    color:white;
+    border:none;
+    border-radius:30px;
+    cursor:pointer;
+    font-size:16px;
+}
+
+button:hover{
+    background:#34495e;
+}
+
+/* Mobile */
+@media(max-width:768px){
+    .container{width:90%;}
+}
+</style>
+
+</head>
+<body>
+
+<div class="container">
+<h2>🩺 Book Appointment</h2>
+
+<form id="form">
+<input type="text" id="name" placeholder="Your Name" required>
+<input type="text" id="phone" placeholder="Phone Number" required>
+
+<select id="doctor" required>
+<option value="">Select Doctor</option>
+<option>Dr. John</option>
+<option>Dr. Smith</option>
+</select>
+
+<button type="submit">Proceed to Payment</button>
+</form>
+</div>
+
+<script>
+let currentUser = null;
+const doctorSelect = document.getElementById("doctor");
+const searchParams = new URLSearchParams(window.location.search);
+const preselectedDoctor = (searchParams.get("doctor") || "").trim();
+const preselectedDoctorUid = (searchParams.get("doctorUid") || "").trim();
+
+function applyPreselectedDoctor() {
+ if (!preselectedDoctor && !preselectedDoctorUid) return;
+ const options = Array.from(doctorSelect.options);
+ let match = null;
+ if (preselectedDoctorUid) {
+  match = options.find((opt) => opt.dataset && opt.dataset.doctorUid === preselectedDoctorUid);
+ }
+ if (!match && preselectedDoctor) {
+  const normalized = preselectedDoctor.toLowerCase();
+  match = options.find((opt) => opt.value.toLowerCase() === normalized || opt.textContent.toLowerCase() === normalized);
+ }
+ if (match) {
+  doctorSelect.value = match.value;
+  return;
+ }
+ if (preselectedDoctor) {
+  const opt = document.createElement("option");
+  opt.value = preselectedDoctor;
+  opt.textContent = preselectedDoctor;
+  if (preselectedDoctorUid) opt.dataset.doctorUid = preselectedDoctorUid;
+  doctorSelect.appendChild(opt);
+  doctorSelect.value = preselectedDoctor;
+ }
+}
+
+applyPreselectedDoctor();
+
+window.VITALDESK_AUTH.guardPage({
+ loginUrl: "login.html",
+ onAuthenticated: async (user) => {
+  currentUser = user;
+  try {
+   const token = await user.getIdToken();
+   const res = await fetch("/api/auth/doctors", {
+    headers: { Authorization: "Bearer " + token }
+   });
+   if (res.ok) {
+    const data = await res.json();
+    (data.doctors || []).forEach((d) => {
+     const opt = document.createElement("option");
+     opt.value = d.fullName;
+     opt.textContent = d.fullName;
+     opt.dataset.doctorUid = d.uid;
+     doctorSelect.appendChild(opt);
+    });
+    applyPreselectedDoctor();
+   }
+  } catch (_) {}
+ }
+});
+
+document.getElementById("form").addEventListener("submit", function(e){
+ e.preventDefault();
+ if (!currentUser) {
+  window.location.href = "login.html";
+  return;
+ }
+
+ const selectedOpt = doctorSelect.options[doctorSelect.selectedIndex];
+ const doctorUid = selectedOpt && selectedOpt.dataset ? (selectedOpt.dataset.doctorUid || null) : null;
+
+ const data = {
+  uid: currentUser.uid,
+  name: document.getElementById("name").value.trim(),
+  phone: document.getElementById("phone").value.trim(),
+  doctor: doctorSelect.value,
+  doctorUid: doctorUid,
+  createdAt: new Date().toLocaleString(),
+  status: "Paid"
+ };
+
+ sessionStorage.setItem("booking", JSON.stringify(data));
+ window.location.href = "payment.html";
+});
+</script>
+
+</body>
+</html>

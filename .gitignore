@@ -1,0 +1,14 @@
+# Dependencies
+node_modules/
+
+# Environment variables and private Firebase service account keys
+.env
+.env.*
+!.env.example
+serviceAccountKey.json
+*firebase-adminsdk*.json
+
+# Backups and OS/IDE files
+backups/
+.DS_Store
+Thumbs.db

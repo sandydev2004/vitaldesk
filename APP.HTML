@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Appointments | VITALDESK</title>
+
+<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="auth-guard.js"></script>
+
+<style>
+* { box-sizing: border-box; }
+body{
+    margin:0;
+    padding:28px 16px;
+    font-family:Arial, sans-serif;
+    min-height:100vh;
+    background:linear-gradient(135deg,#667eea,#764ba2);
+}
+.top-nav {
+    max-width: 1000px;
+    margin: 0 auto 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.top-nav a {
+    background: rgba(255,255,255,0.2);
+    color: white;
+    padding: 8px 14px;
+    border-radius: 8px;
+    text-decoration: none;
+    font-size: 14px;
+}
+h2{
+    text-align:center;
+    color:white;
+    margin-bottom:20px;
+}
+.table-wrap {
+    max-width: 1000px;
+    margin: auto;
+    overflow-x: auto;
+    border-radius: 10px;
+    box-shadow:0 10px 30px rgba(0,0,0,0.25);
+}
+table{
+    width:100%;
+    background:white;
+    border-collapse:collapse;
+}
+th,td{
+    padding:12px 10px;
+    text-align:center;
+    border:1px solid #ddd;
+    font-size:14px;
+}
+th{
+    background:#2c3e50;
+    color:white;
+}
+tr:nth-child(even){ background:#fafafa; }
+.action-btn {
+    border:none;
+    padding:6px 11px;
+    border-radius:6px;
+    font-size:12px;
+    cursor:pointer;
+    text-decoration:none;
+    display:inline-block;
+    margin:2px;
+}
+.video-btn { background:#0284c7; color:white; }
+.cancel-btn { background:#ef4444; color:white; }
+.cancel-btn:disabled { opacity:0.5; cursor:not-allowed; }
+</style>
+</head>
+<body>
+
+<div class="top-nav">
+    <a href="h home page.html">← Home Portal</a>
+    <div>
+        <a href="book1.html">+ Book Appointment</a>
+        <a href="my-records.html">Labs &amp; Prescriptions</a>
+    </div>
+</div>
+
+<h2>🩺 My Appointment History</h2>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Name</th>
+<th>Phone</th>
+<th>Doctor</th>
+<th>Date</th>
+<th>Status</th>
+<th>Actions</th>
+</tr>
+</thead>
+<tbody id="data"><tr><td colspan="7">Checking authentication...</td></tr></tbody>
+</table>
+</div>
+
+<script>
+const tbody = document.getElementById("data");
+let currentUser = null;
+
+function addCell(tr, text) {
+    const td = document.createElement("td");
+    td.textContent = text;
+    tr.appendChild(td);
+    return td;
+}
+
+async function loadAppointments() {
+    if (!currentUser) return;
+    tbody.innerHTML = `<tr><td colspan="7">Loading your appointments...</td></tr>`;
+    try {
+        const idToken = await currentUser.getIdToken();
+        const res = await fetch("/api/patient/appointments", {
+            headers: { "Authorization": "Bearer " + idToken }
+        });
+        const payload = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            throw new Error(payload.error || "Failed to load appointments");
+        }
+
+        const data = payload.appointments || [];
+        tbody.innerHTML = "";
+
+        if (!data.length) {
+            const tr = document.createElement("tr");
+            const td = document.createElement("td");
+            td.colSpan = 7;
+            td.textContent = "No Appointments Found for your account";
+            tr.appendChild(td);
+            tbody.appendChild(tr);
+            return;
+        }
+
+        data.forEach((a, idx) => {
+            const tr = document.createElement("tr");
+            const status = a.status || "Paid";
+            addCell(tr, String(idx + 1));
+            addCell(tr, a.name || "N/A");
+            addCell(tr, a.phone || "N/A");
+            addCell(tr, a.doctor || "N/A");
+            addCell(tr, a.createdAt || a.date || "N/A");
+            addCell(tr, status);
+
+            const actionTd = document.createElement("td");
+            if (status !== "Cancelled" && status !== "Completed" && a.key) {
+                const videoLink = document.createElement("a");
+                videoLink.className = "action-btn video-btn";
+                videoLink.href = "viedo.html?appt=" + encodeURIComponent(a.key);
+                videoLink.textContent = "Join Video";
+                actionTd.appendChild(videoLink);
+
+                const cancelBtn = document.createElement("button");
+                cancelBtn.className = "action-btn cancel-btn";
+                cancelBtn.textContent = "Cancel";
+                cancelBtn.onclick = () => cancelAppointment(a.key, cancelBtn);
+                actionTd.appendChild(cancelBtn);
+            } else {
+                actionTd.textContent = "—";
+            }
+            tr.appendChild(actionTd);
+            tbody.appendChild(tr);
+        });
+    } catch (err) {
+        tbody.innerHTML = "";
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 7;
+        td.textContent = "Unable to load appointments: " + err.message;
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+    }
+}
+
+async function cancelAppointment(key, btn) {
+    if (!currentUser) return;
+    if (!confirm("Are you sure you want to cancel this appointment?")) return;
+    btn.disabled = true;
+    btn.textContent = "Cancelling...";
+    try {
+        const idToken = await currentUser.getIdToken();
+        const res = await fetch(`/api/patient/appointments/${encodeURIComponent(key)}/cancel`, {
+            method: "PATCH",
+            headers: { "Authorization": "Bearer " + idToken }
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            alert("Cancel Failed: " + (data.error || "Unable to cancel appointment."));
+            btn.disabled = false;
+            btn.textContent = "Cancel";
+            return;
+        }
+        await loadAppointments();
+    } catch (err) {
+        alert("Network Error: " + err.message);
+        btn.disabled = false;
+        btn.textContent = "Cancel";
+    }
+}
+
+window.VITALDESK_AUTH.guardPage({
+    loginUrl: "login.html",
+    onAuthenticated: (user) => {
+        currentUser = user;
+        loadAppointments();
+    }
+});
+</script>
+
+</body>
+</html>

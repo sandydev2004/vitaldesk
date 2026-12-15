@@ -1,0 +1,73 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "appointments": {
+      ".indexOn": ["uid", "doctorUid"],
+      ".read": "auth != null && (auth.token.superAdmin === true || (query.orderByChild === 'uid' && query.equalTo === auth.uid))",
+      ".write": "auth != null && auth.token.superAdmin === true",
+      "$recordId": {
+        ".read": "auth != null && (auth.token.superAdmin === true || data.child('uid').val() === auth.uid)",
+        ".write": "auth != null && (auth.token.superAdmin === true || (!data.exists() && newData.exists() && newData.child('uid').val() === auth.uid && newData.hasChildren(['name', 'phone', 'doctor', 'uid'])))"
+      }
+    },
+
+    "orders": {
+      ".indexOn": ["uid"],
+      ".read": "auth != null && (auth.token.superAdmin === true || (query.orderByChild === 'uid' && query.equalTo === auth.uid))",
+      ".write": "auth != null && auth.token.superAdmin === true",
+      "$recordId": {
+        ".read": "auth != null && (auth.token.superAdmin === true || data.child('uid').val() === auth.uid)",
+        ".write": "auth != null && (auth.token.superAdmin === true || (!data.exists() && newData.exists() && newData.child('uid').val() === auth.uid && newData.hasChildren(['medicine', 'quantity', 'address', 'uid'])))"
+      }
+    },
+
+    "lab_bookings": {
+      ".indexOn": ["uid", "doctorUid"],
+      ".read": "auth != null && (auth.token.superAdmin === true || (query.orderByChild === 'uid' && query.equalTo === auth.uid))",
+      ".write": "auth != null && auth.token.superAdmin === true",
+      "$recordId": {
+        ".read": "auth != null && (auth.token.superAdmin === true || data.child('uid').val() === auth.uid)",
+        ".write": "auth != null && (auth.token.superAdmin === true || (!data.exists() && newData.exists() && newData.child('uid').val() === auth.uid && newData.hasChildren(['test_type', 'patient_name', 'patient_phone', 'uid'])))"
+      }
+    },
+
+    "uploaded_prescriptions": {
+      ".indexOn": ["uid", "doctorUid"],
+      ".read": "auth != null && (auth.token.superAdmin === true || (query.orderByChild === 'uid' && query.equalTo === auth.uid))",
+      ".write": "auth != null && auth.token.superAdmin === true",
+      "$recordId": {
+        ".read": "auth != null && (auth.token.superAdmin === true || data.child('uid').val() === auth.uid)",
+        ".write": "auth != null && (auth.token.superAdmin === true || (!data.exists() && newData.exists() && newData.child('uid').val() === auth.uid && newData.hasChildren(['patient_file_name', 'uid'])))"
+      }
+    },
+
+    "ambulance_requests": {
+      ".read": "auth != null && auth.token.superAdmin === true",
+      ".write": "auth != null && auth.token.superAdmin === true"
+    },
+
+    "contact_messages": {
+      ".read": "auth != null && auth.token.superAdmin === true",
+      ".write": "auth != null && auth.token.superAdmin === true"
+    },
+
+    "notifications": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || auth.token.superAdmin === true)",
+        ".write": "auth != null && auth.token.superAdmin === true"
+      }
+    },
+
+    "payments": {
+      ".read": "auth != null && auth.token.superAdmin === true",
+      ".write": "auth != null && auth.token.superAdmin === true"
+    },
+
+    "payment_intents": {
+      ".read": "auth != null && auth.token.superAdmin === true",
+      ".write": "auth != null && auth.token.superAdmin === true"
+    }
+  }
+}

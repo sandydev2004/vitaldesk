@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Doctor Schedule | DocTery</title>
+<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="auth-guard.js"></script>
+
+<style>
+
+/* ===== GLOBAL ===== */
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+body{
+    font-family:'Segoe UI',sans-serif;
+    min-height:100vh;
+    background:linear-gradient(135deg,#5f2c82,#49a09d);
+    display:flex;
+    flex-direction:column;
+}
+
+/* ===== HEADER ===== */
+header{
+    background:linear-gradient(135deg,#2b1055,#7597de);
+    color:white;
+    padding:32px 20px;
+    text-align:center;
+    box-shadow:0 8px 25px rgba(0,0,0,.35);
+}
+
+header h1{
+    font-size:38px;
+    letter-spacing:1px;
+}
+
+header p{
+    margin-top:6px;
+    opacity:.95;
+}
+
+/* ===== MAIN ===== */
+main{
+    flex:1;
+    padding:60px 20px;
+    text-align:center;
+    color:white;
+}
+
+h2{
+    margin-bottom:25px;
+}
+
+/* ===== SELECT ===== */
+.select-box{
+    margin-bottom:40px;
+}
+
+select{
+    width:320px;
+    padding:16px 18px;
+    border-radius:14px;
+    border:none;
+    font-size:16px;
+    outline:none;
+    background:white;
+    box-shadow:0 10px 25px rgba(0,0,0,.35);
+    transition:.3s;
+}
+
+select:hover{
+    transform:translateY(-2px);
+}
+
+/* ===== CARD ===== */
+.card{
+    display:none;
+    max-width:720px;
+    margin:0 auto;
+    padding:45px;
+    border-radius:22px;
+
+    background:rgba(255,255,255,0.15);
+    backdrop-filter:blur(12px);
+    border:1px solid rgba(255,255,255,0.25);
+
+    box-shadow:0 20px 50px rgba(0,0,0,.4);
+    animation:fadeSlide .6s ease;
+}
+
+/* Doctor Name */
+.card h3{
+    font-size:30px;
+    color:#fff;
+    margin-bottom:18px;
+}
+
+/* Info Rows */
+.info{
+    display:flex;
+    justify-content:space-between;
+    margin:12px 0;
+    padding:14px 18px;
+    border-radius:14px;
+    font-size:16px;
+
+    background:linear-gradient(135deg,#667eea,#764ba2);
+    color:white;
+    box-shadow:0 6px 18px rgba(0,0,0,.25);
+}
+
+.info span:first-child{
+    font-weight:600;
+}
+
+/* ===== BUTTON ===== */
+button{
+    margin-top:35px;
+    padding:18px 48px;
+    border:none;
+    border-radius:50px;
+    font-size:17px;
+    font-weight:700;
+    cursor:pointer;
+    color:white;
+
+    background:linear-gradient(135deg,#00c6ff,#7f00ff);
+    box-shadow:0 12px 30px rgba(0,0,0,.4);
+    transition:.3s;
+}
+
+button:hover{
+    transform:translateY(-3px) scale(1.03);
+    box-shadow:0 18px 40px rgba(0,0,0,.5);
+}
+
+/* ===== FOOTER ===== */
+footer{
+    background:linear-gradient(135deg,#2b1055,#7597de);
+    color:white;
+    padding:18px;
+    text-align:center;
+    font-size:14px;
+}
+
+/* ===== ANIMATION ===== */
+@keyframes fadeSlide{
+    from{
+        opacity:0;
+        transform:translateY(30px);
+    }
+    to{
+        opacity:1;
+        transform:translateY(0);
+    }
+}
+
+/* ===== RESPONSIVE ===== */
+@media(max-width:768px){
+    .card{
+        padding:28px;
+    }
+    .info{
+        flex-direction:column;
+        gap:6px;
+        text-align:left;
+    }
+    select{
+        width:100%;
+    }
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>Doctor Schedule</h1>
+    <p>AJ Hospital • Smart Appointment System</p>
+</header>
+
+<main>
+
+    <h2>Select a Doctor</h2>
+
+    <div class="select-box">
+        <select onchange="showDoctor(this.value)">
+            <option value="">-- Choose Doctor --</option>
+            <option value="john">Dr. John Doe</option>
+            <option value="aysha">Dr. Aysha Khan</option>
+            <option value="mark">Dr. Mark Lee</option>
+            <option value="lisa">Dr. Lisa Ray</option>
+        </select>
+    </div>
+
+    <div class="card" id="card">
+
+        <h3 id="doc-name"></h3>
+
+        <div class="info">
+            <span>Specialization</span>
+            <span id="spec"></span>
+        </div>
+
+        <div class="info">
+            <span>Available Days</span>
+            <span id="day"></span>
+        </div>
+
+        <div class="info">
+            <span>Timing</span>
+            <span id="time"></span>
+        </div>
+
+        <button onclick="book()">Book Appointment</button>
+    </div>
+
+</main>
+
+<footer>
+    © 2026 DocTery | Designed for Healthcare
+</footer>
+
+<script>
+const staticDoctors = {
+    john: { name: "Dr. John Doe", spec: "Cardiologist", day: "Mon–Fri", time: "10AM–2PM", doctorUid: "" },
+    aysha: { name: "Dr. Aysha Khan", spec: "Neurologist", day: "Mon–Sat", time: "11AM–4PM", doctorUid: "" },
+    mark: { name: "Dr. Mark Lee", spec: "Dermatologist", day: "Tue–Sun", time: "9AM–1PM", doctorUid: "" },
+    lisa: { name: "Dr. Lisa Ray", spec: "Orthopedist", day: "Mon–Fri", time: "3PM–7PM", doctorUid: "" }
+};
+const doctors = { ...staticDoctors };
+let selectedKey = "";
+
+const doctorSelectEl = document.querySelector(".select-box select");
+const cardEl = document.getElementById("card");
+const docNameEl = document.getElementById("doc-name");
+const specEl = document.getElementById("spec");
+const dayEl = document.getElementById("day");
+const timeEl = document.getElementById("time");
+
+window.VITALDESK_AUTH.guardPage({
+    loginUrl: "login.html",
+    onAuthenticated: async (user) => {
+        try {
+            const token = await user.getIdToken();
+            const res = await fetch("/api/auth/doctors", {
+                headers: { Authorization: "Bearer " + token }
+            });
+            if (!res.ok) return;
+            const data = await res.json();
+            (data.doctors || []).forEach((d) => {
+                const key = "uid_" + d.uid;
+                doctors[key] = {
+                    name: d.fullName,
+                    spec: "Verified Hospital Specialist",
+                    day: "Mon–Sat",
+                    time: "10AM–5PM",
+                    doctorUid: d.uid
+                };
+                const opt = document.createElement("option");
+                opt.value = key;
+                opt.textContent = d.fullName + " (Verified)";
+                doctorSelectEl.appendChild(opt);
+            });
+        } catch (_) {}
+    }
+});
+
+function showDoctor(key) {
+    selectedKey = key || "";
+    if (!selectedKey || !doctors[selectedKey]) {
+        cardEl.style.display = "none";
+        return;
+    }
+    const doc = doctors[selectedKey];
+    docNameEl.innerText = doc.name;
+    specEl.innerText = doc.spec;
+    dayEl.innerText = doc.day;
+    timeEl.innerText = doc.time;
+    cardEl.style.display = "block";
+}
+
+function book() {
+    const selectedDoctor = doctors[selectedKey];
+    if (!selectedDoctor) {
+        alert("Please select a doctor first.");
+        return;
+    }
+    const params = new URLSearchParams({ doctor: selectedDoctor.name });
+    if (selectedDoctor.doctorUid) {
+        params.set("doctorUid", selectedDoctor.doctorUid);
+    }
+    window.location.href = "book1.html?" + params.toString();
+}
+
+</script>
+
+</body>
+</html>

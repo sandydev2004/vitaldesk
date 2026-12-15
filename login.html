@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - VITALDESK</title>
+
+    <link rel="stylesheet" href="h.home.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" rel="stylesheet">
+    
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <style>
+        .login-hero {
+            display: flex; justify-content: center; align-items: center;
+            min-height: 90vh; position: relative; overflow: hidden;
+        }
+
+        #bg-video {
+            position: absolute; top: 50%; left: 50%; min-width: 100%; min-height: 100%;
+            width: auto; height: auto; z-index: -1; transform: translate(-50%, -50%); object-fit: cover;
+        }
+
+        .login-box {
+            background: rgba(255, 255, 255, 0.15); backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.3);
+            padding: 40px; border-radius: 20px; width: 100%; max-width: 400px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.4); color: white; text-align: center; z-index: 2;
+        }
+
+        /* Fixed Title Style */
+        .login-box h2 {
+            font-family: 'ariel', cursive; font-size: 25px;
+            margin-bottom: 5px; color: #84e225; text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+
+        .input-group { margin-bottom: 18px; text-align: left; }
+        .input-group label { display: block; font-size: 14px; margin-bottom: 8px; color: #efefef; }
+        .input-group input, .input-group select {
+            width: 100%; padding: 12px; border: none; border-radius: 8px;
+            background: rgba(255, 255, 255, 0.95); font-size: 15px; outline: none; box-sizing: border-box; color: #333;
+        }
+
+        .login-btn {
+            width: 100%; padding: 13px; background-color: #00c3ff; color: white;
+            border: none; border-radius: 8px; font-size: 18px; font-weight: bold;
+            cursor: pointer; transition: 0.3s; margin-top: 15px;
+        }
+
+        .login-btn:hover { background-color: #00a0d1; transform: translateY(-2px); }
+
+        .login-links { margin-top: 25px; display: flex; justify-content: space-between; font-size: 13px; }
+        .login-links a { color: #ffeb3b; text-decoration: none; font-weight: 500; cursor: pointer; }
+    </style>
+</head>
+
+<body>
+
+<div class="header">
+    <nav>
+        <a href="h home page.html" style="font-weight: bold; color: #00c3ff;">VITALDESK</a>
+        <a href="h home page.html">Home</a>
+        <a href="cont.html" class="contact-btn">Contact Us</a>
+    </nav>
+</div>
+
+<div class="login-hero">
+    <video autoplay muted loop id="bg-video">
+        <source src="doctor.mp4" type="video/mp4">
+    </video>
+
+    <div class="login-box">
+        <h2>VITALDESK</h2>
+        <p id="login-subtitle">Welcome Back! Please login to your account.</p>
+
+        <form id="loginForm">
+            <div class="input-group">
+                <label>Login As</label>
+                <select id="role" required>
+                    <option value="patient">Patient / User</option>
+                    <option value="doctor">Doctor</option>
+                    <option value="admin">Administrator</option>
+                </select>
+            </div>
+
+            <div class="input-group">
+                <label>Email Address</label>
+                <input type="email" id="email" placeholder="email@example.com" required>
+            </div>
+
+            <div class="input-group">
+                <label>Password</label>
+                <input type="password" id="password" placeholder="••••••••" required>
+            </div>
+
+            <button type="submit" class="login-btn">Login</button>
+        </form>
+
+        <div class="login-links">
+            <a id="forgotPass">Forgot Password?</a>
+            <a href="register.html" id="signup-link">New User? Sign Up</a>
+            <a href="login.html?mode=admin" id="mode-switch-link">Admin Login</a>
+        </div>
+    </div>
+</div>
+
+<script src="firebase-config.js"></script>
+<script src="password-toggle.js"></script>
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, sendPasswordResetEmail, signOut } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
+
+    const app = initializeApp(window.VITALDESK_FIREBASE_CONFIG);
+    const auth = getAuth(app);
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const initialMode = urlParams.get("mode");
+    const roleSelectEl = document.getElementById("role");
+    const subtitleEl = document.getElementById("login-subtitle");
+    const signupLinkEl = document.getElementById("signup-link");
+    const modeSwitchEl = document.getElementById("mode-switch-link");
+
+    function applyLoginMode(mode) {
+        if (mode === "admin") {
+            roleSelectEl.value = "admin";
+            subtitleEl.textContent = "Super Admin Sign In — Authorized Administrator Only";
+            if (signupLinkEl) signupLinkEl.style.display = "none";
+            if (modeSwitchEl) {
+                modeSwitchEl.textContent = "User Login";
+                modeSwitchEl.href = "login.html";
+            }
+        } else if (mode === "doctor") {
+            roleSelectEl.value = "doctor";
+            subtitleEl.textContent = "Doctor Portal Sign In — Verified Doctors Only";
+            if (signupLinkEl) signupLinkEl.style.display = "none";
+            if (modeSwitchEl) {
+                modeSwitchEl.textContent = "User Login";
+                modeSwitchEl.href = "login.html";
+            }
+        } else {
+            subtitleEl.textContent = "Welcome Back! Please login to your account.";
+            if (signupLinkEl) signupLinkEl.style.display = "";
+            if (modeSwitchEl) {
+                modeSwitchEl.textContent = "Admin Login";
+                modeSwitchEl.href = "login.html?mode=admin";
+            }
+        }
+    }
+
+    applyLoginMode(initialMode === "admin" ? "admin" : initialMode === "doctor" ? "doctor" : "patient");
+    roleSelectEl.addEventListener("change", () => {
+        applyLoginMode(roleSelectEl.value);
+    });
+
+    async function recordLoginEvent(user) {
+        try {
+            const idToken = await user.getIdToken();
+            const res = await fetch("/api/auth/login-event", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer " + idToken
+                },
+                body: JSON.stringify({})
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data.logId) {
+                sessionStorage.setItem("vitaldesk_auth_log_id", data.logId);
+                localStorage.setItem("vitaldesk_auth_log_id", data.logId);
+            }
+            return { ok: res.ok, status: res.status, data };
+        } catch (err) {
+            return { ok: false, status: 0, data: {} };
+        }
+    }
+
+    async function recordFailedLogin(email, errorCode) {
+        try {
+            await fetch("/api/auth/failed-login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    email,
+                    errorCode: errorCode || "auth/login-failed",
+                    provider: "password"
+                })
+            });
+        } catch (_) {
+            // Non-blocking audit log call
+        }
+    }
+
+    async function forceCloseUnauthorizedSession(user) {
+        try {
+            const idToken = await user.getIdToken();
+            const logId = sessionStorage.getItem("vitaldesk_auth_log_id") || localStorage.getItem("vitaldesk_auth_log_id") || "";
+            await fetch("/api/auth/logout-event", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "Authorization": "Bearer " + idToken },
+                body: JSON.stringify({ logId })
+            }).catch(() => {});
+        } finally {
+            sessionStorage.removeItem("vitaldesk_auth_log_id");
+            localStorage.removeItem("vitaldesk_auth_log_id");
+            await signOut(auth);
+        }
+    }
+
+    // Login Logic with Custom Claims + Backend Verification & Audit Logging
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const selectedRole = document.getElementById("role").value;
+        const email = document.getElementById("email").value.trim();
+        const password = document.getElementById("password").value.trim();
+
+        try {
+            const userCredential = await signInWithEmailAndPassword(auth, email, password);
+            const result = await recordLoginEvent(userCredential.user);
+            const tokenResult = await userCredential.user.getIdTokenResult(true);
+            const claims = tokenResult.claims || {};
+
+            const verifiedRole = (result.data && result.data.role) ? result.data.role : (claims.role || "patient");
+            const isSuperAdmin = Boolean(claims.superAdmin === true && result.data && result.data.isSuperAdmin === true);
+
+            if (selectedRole === "admin") {
+                if (!result.ok) {
+                    await forceCloseUnauthorizedSession(userCredential.user);
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Admin Verification Unavailable',
+                        text: (result.data && result.data.error) || 'Backend Admin SDK is not configured to verify Super Admin privileges.',
+                    });
+                    return;
+                }
+                if (!isSuperAdmin) {
+                    await forceCloseUnauthorizedSession(userCredential.user);
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Access Denied',
+                        text: 'Only the verified Super Admin account can sign in to the Admin Panel.'
+                    });
+                    return;
+                }
+            }
+
+            if (selectedRole === "doctor") {
+                if (!result.ok || claims.role !== "doctor" || verifiedRole !== "doctor") {
+                    await forceCloseUnauthorizedSession(userCredential.user);
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Access Denied',
+                        text: 'Verified Doctor custom-claim privileges are required to sign in to the Doctor Portal.'
+                    });
+                    return;
+                }
+            }
+
+            let targetPage = "h home page.html";
+            if (selectedRole === "admin" && isSuperAdmin) {
+                targetPage = "admin.html";
+            } else if (selectedRole === "doctor" && claims.role === "doctor") {
+                targetPage = "doctor.html";
+            }
+
+            Swal.fire({
+                icon: 'success',
+                title: 'Login Successful!',
+                text: targetPage === "admin.html"
+                    ? 'Redirecting to Super Admin panel...'
+                    : targetPage === "doctor.html"
+                        ? 'Redirecting to Doctor portal...'
+                        : 'Redirecting to home page...',
+                timer: 1600,
+                showConfirmButton: false
+            }).then(() => {
+                window.location.href = targetPage;
+            });
+        } catch (err) {
+            await recordFailedLogin(email, err && err.code);
+            let msg = 'Invalid email or password.';
+            if (err && err.code === 'auth/user-disabled') {
+                msg = 'Your account has been disabled by an administrator.';
+            } else if (err && err.code === 'auth/too-many-requests') {
+                msg = 'Too many failed login attempts. Please try again later.';
+            }
+            Swal.fire('Login Failed', msg, 'error');
+        }
+    });
+
+    // Forgot Password Logic
+    document.getElementById("forgotPass").addEventListener("click", () => {
+        Swal.fire({
+            title: 'Reset Password',
+            text: 'Apna registered email dalein:',
+            input: 'email',
+            inputPlaceholder: 'example@gmail.com',
+            showCancelButton: true,
+            confirmButtonText: 'Send Reset Link',
+            confirmButtonColor: '#00c3ff'
+        }).then((result) => {
+            if (result.isConfirmed && result.value) {
+                sendPasswordResetEmail(auth, result.value)
+                    .then(() => {
+                        Swal.fire('Email Sent!', 'Check your inbox for reset link.', 'success');
+                    })
+                    .catch(() => {
+                        Swal.fire('Error', 'User not found or invalid email.', 'error');
+                    });
+            }
+        });
+    });
+</script>
+
+</body>
+</html>

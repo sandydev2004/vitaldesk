@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Labs, Prescriptions &amp; Notifications | VITALDESK</title>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script>
+    <script src="firebase-config.js"></script>
+    <script src="auth-guard.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
+        body { background: #f1f5f9; color: #1e293b; padding: 20px; }
+        .container { max-width: 1080px; margin: 0 auto; }
+        .topbar {
+            background: linear-gradient(135deg, #0f172a, #1e3a8a); color: #fff;
+            padding: 18px 22px; border-radius: 12px; display: flex; flex-wrap: wrap;
+            justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 22px;
+        }
+        .topbar a {
+            color: #fff; background: rgba(255,255,255,0.16); padding: 8px 13px;
+            border-radius: 8px; text-decoration: none; font-size: 13px; margin-left: 6px;
+        }
+        .card {
+            background: #fff; border-radius: 12px; padding: 20px;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.07); margin-bottom: 20px;
+        }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 10px; flex-wrap: wrap; }
+        .card-header h2 { font-size: 18px; color: #0f172a; }
+        .btn {
+            border: none; border-radius: 7px; padding: 7px 12px; font-size: 13px;
+            cursor: pointer; text-decoration: none; display: inline-block;
+        }
+        .btn-primary { background: #0284c7; color: #fff; }
+        .btn-secondary { background: #e2e8f0; color: #1e293b; }
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th, td { padding: 11px 10px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+        th { background: #f8fafc; color: #475569; }
+        .empty { text-align: center; color: #64748b; padding: 20px; }
+        .notif-item {
+            border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; margin-bottom: 10px;
+            display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+        }
+        .notif-item.unread { background: #eff6ff; border-color: #93c5fd; }
+        .notif-item small { color: #64748b; display: block; margin-top: 4px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="topbar">
+        <div>
+            <h1>My Clinical Records &amp; Updates</h1>
+            <small id="user-label">Verifying session...</small>
+        </div>
+        <div>
+            <a href="h home page.html">Home</a>
+            <a href="APP.HTML">Appointments</a>
+            <a href="oderhistry.html">Orders</a>
+            <a href="lab.html">+ Book Lab</a>
+            <a href="prep.html">+ Upload Rx</a>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2>🧪 My Lab Bookings</h2>
+            <button class="btn btn-secondary" onclick="loadAll()">Refresh</button>
+        </div>
+        <div class="table-wrap" id="labs-container"><p class="empty">Loading...</p></div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2>📄 My Uploaded Prescriptions</h2>
+            <a href="prep.html" class="btn btn-primary">+ Upload Prescription</a>
+        </div>
+        <div class="table-wrap" id="rx-container"><p class="empty">Loading...</p></div>
+    </div>
+
+    <div class="card" id="notifications">
+        <div class="card-header">
+            <h2>🔔 My Notifications</h2>
+        </div>
+        <div id="notif-container"><p class="empty">Loading...</p></div>
+    </div>
+</div>
+
+<script>
+const escapeHtml = window.VITALDESK_AUTH.escapeHtml;
+let currentUser = null;
+
+async function authFetch(url, options = {}) {
+    const token = await currentUser.getIdToken();
+    const headers = { ...(options.headers || {}), Authorization: "Bearer " + token };
+    const res = await fetch(url, { ...options, headers });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+    return data;
+}
+
+async function openPrescriptionFile(key) {
+    try {
+        const token = await currentUser.getIdToken();
+        const res = await fetch(`/api/patient/prescriptions/${encodeURIComponent(key)}/file`, {
+            headers: { Authorization: "Bearer " + token }
+        });
+        if (!res.ok) {
+            const data = await res.json().catch(() => ({}));
+            alert("Unable to open file: " + (data.error || res.status));
+            return;
+        }
+        const blob = await res.blob();
+        const blobUrl = URL.createObjectURL(blob);
+        window.open(blobUrl, "_blank", "noopener,noreferrer");
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+    } catch (err) {
+        alert("Download Error: " + err.message);
+    }
+}
+
+async function markRead(key) {
+    try {
+        await authFetch(`/api/patient/notifications/${encodeURIComponent(key)}/read`, { method: "PATCH" });
+        await loadAll();
+    } catch (err) {
+        alert("Failed to update notification: " + err.message);
+    }
+}
+
+async function loadAll() {
+    if (!currentUser) return;
+    try {
+        const [labsRes, rxRes, notifRes] = await Promise.all([
+            authFetch("/api/patient/lab-bookings"),
+            authFetch("/api/patient/prescriptions"),
+            authFetch("/api/patient/notifications")
+        ]);
+
+        const labs = labsRes.labBookings || [];
+        document.getElementById("labs-container").innerHTML = labs.length
+            ? `<table><thead><tr><th>#</th><th>Lab ID</th><th>Test</th><th>Patient</th><th>Phone</th><th>Booked</th><th>Status</th></tr></thead><tbody>${
+                labs.map((l, i) => `<tr>
+                    <td>${i + 1}</td>
+                    <td>${escapeHtml(l.id || "N/A")}</td>
+                    <td>${escapeHtml(l.test_type || "N/A")}</td>
+                    <td>${escapeHtml(l.patient_name || "N/A")}</td>
+                    <td>${escapeHtml(l.patient_phone || "N/A")}</td>
+                    <td>${escapeHtml(l.booking_time || "N/A")}</td>
+                    <td>${escapeHtml(l.status || "Paid")}</td>
+                </tr>`).join("")
+            }</tbody></table>`
+            : `<p class="empty">No lab bookings yet.</p>`;
+
+        const rxs = rxRes.prescriptions || [];
+        document.getElementById("rx-container").innerHTML = rxs.length
+            ? `<table><thead><tr><th>#</th><th>File Name</th><th>Type</th><th>Notes</th><th>Uploaded</th><th>Status</th><th>Document</th></tr></thead><tbody>${
+                rxs.map((r, i) => `<tr>
+                    <td>${i + 1}</td>
+                    <td>${escapeHtml(r.patient_file_name || "N/A")}</td>
+                    <td>${escapeHtml(r.file_type || "N/A")}</td>
+                    <td>${escapeHtml(r.details || "N/A")}</td>
+                    <td>${escapeHtml(r.time || "N/A")}</td>
+                    <td>${escapeHtml(r.status || "Recorded on Cloud")}</td>
+                    <td>${r.storagePath
+                        ? `<button class="btn btn-primary" onclick="openPrescriptionFile('${escapeHtml(r.key)}')">View File</button>`
+                        : `<span style="color:#64748b;font-size:12px;">Metadata only</span>`}</td>
+                </tr>`).join("")
+            }</tbody></table>`
+            : `<p class="empty">No prescriptions uploaded yet.</p>`;
+
+        const notifs = notifRes.notifications || [];
+        document.getElementById("notif-container").innerHTML = notifs.length
+            ? notifs.map((n) => `
+                <div class="notif-item ${n.read ? "" : "unread"}">
+                    <div>
+                        <strong>${escapeHtml(n.title || "Update")}</strong>
+                        <div>${escapeHtml(n.message || "")}</div>
+                        <small>${escapeHtml(n.createdAt || "")}</small>
+                    </div>
+                    <div>${n.read
+                        ? `<span style="color:#64748b;font-size:12px;">Read</span>`
+                        : `<button class="btn btn-secondary" onclick="markRead('${escapeHtml(n.key)}')">Mark Read</button>`}</div>
+                </div>`).join("")
+            : `<p class="empty">No notifications yet.</p>`;
+    } catch (err) {
+        alert("Failed to load records: " + err.message);
+    }
+}
+
+window.VITALDESK_AUTH.guardPage({
+    loginUrl: "login.html",
+    onAuthenticated: (user) => {
+        currentUser = user;
+        document.getElementById("user-label").textContent = user.displayName || user.email;
+        loadAll();
+    }
+});
+</script>
+</body>
+</html>

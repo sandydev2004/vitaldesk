@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Book Lab Test | DocTery</title>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+    <script src="firebase-config.js"></script>
+    <script src="auth-guard.js"></script>
+
+    <style>
+        /* Professional Font */
+        @import url('https://fonts.googleapis.com/css2?family=Public+Sans:wght@300;500;700&display=swap');
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Public Sans', sans-serif; }
+        
+        body { 
+            /* Sabse Professional Background: Dark Navy to Light Slate */
+            background: linear-gradient(180deg, #0b3c5d 0%, #1d5b85 300px, #f0f4f8 300px, #f0f4f8 100%);
+            min-height: 100vh;
+            display: flex; 
+            flex-direction: column; 
+        }
+
+        .lab-page { padding: 40px 20px; text-align: center; }
+        
+        .lab-page h2 { 
+            font-size: 32px; 
+            margin-bottom: 10px; 
+            color: #ffffff; 
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+
+        .price-info {
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 16px;
+            margin-bottom: 50px;
+        }
+
+        .lab-list { 
+            display: flex; 
+            flex-wrap: wrap; 
+            justify-content: center; 
+            gap: 25px; 
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .lab-card {
+            background: #ffffff;
+            border-radius: 16px; 
+            width: 260px;
+            padding: 15px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1); 
+            transition: all 0.3s ease-in-out;
+            border: 1px solid #e1e8ed;
+        }
+
+        .lab-card:hover { 
+            transform: translateY(-8px); 
+            box-shadow: 0 15px 35px rgba(11, 60, 93, 0.2); 
+        }
+
+        .lab-card img { 
+            width: 100%; 
+            height: 160px; 
+            object-fit: cover; 
+            border-radius: 12px; 
+            margin-bottom: 15px; 
+        }
+
+        .lab-card h3 { 
+            color: #0b3c5d; 
+            font-size: 18px;
+            margin-bottom: 5px;
+            font-weight: 700;
+        }
+
+        .lab-card p { 
+            color: #64748b; 
+            font-size: 14px;
+            margin-bottom: 20px;
+            min-height: 40px;
+        }
+
+        .lab-card button {
+            width: 100%;
+            padding: 12px; 
+            border-radius: 8px;
+            border: none; 
+            color: #ffffff; 
+            font-weight: 600;
+            background: #0b5ed7; 
+            cursor: pointer; 
+            transition: 0.2s;
+        }
+
+        .lab-card button:hover { 
+            background: #0849aa; 
+        }
+
+        .footer { 
+            background: #0b3c5d; 
+            color: #cbd5e1; 
+            padding: 30px; 
+            text-align: center; 
+            margin-top: auto; 
+            font-size: 14px;
+        }
+
+        .footer b { color: #ffd500; }
+    </style>
+</head>
+<body>
+
+<div class="lab-page">
+    <h2>Laboratory Diagnostics</h2>
+    <p class="price-info">Certified Reports • Standard Fee: <b>₹1200</b></p>
+
+    <div class="lab-list">
+        <div class="lab-card">
+            <img src="https://mydiagnostics.in/cdn/shop/articles/img-1730804594061_32267afe-14fe-41f3-bbb3-6450c5fb801c_1200x.jpg?v=1730814483">
+            <h3>Blood Test</h3>
+            <p>Complete Blood Count (CBC) and ESR analysis.</p>
+            <button onclick="bookTest('Blood Test')">Book Appointment</button>
+        </div>
+
+        <div class="lab-card">
+            <img src="https://images.pexels.com/photos/6823336/pexels-photo-6823336.jpeg?auto=compress&cs=tinysrgb&w=400">
+            <h3>Sugar Test</h3>
+            <p>Diabetes check including Fasting and PP.</p>
+            <button onclick="bookTest('Sugar Test')">Book Appointment</button>
+        </div>
+
+        <div class="lab-card">
+            <img src="https://images.pexels.com/photos/5910956/pexels-photo-5910956.jpeg?auto=compress&cs=tinysrgb&w=400">
+            <h3>Thyroid Test</h3>
+            <p>Comprehensive T3, T4 and TSH profiling.</p>
+            <button onclick="bookTest('Thyroid Test')">Book Appointment</button>
+        </div>
+
+        <div class="lab-card">
+            <img src="https://images.pexels.com/photos/16285953/pexels-photo-16285953.jpeg?auto=compress&cs=tinysrgb&w=400">
+            <h3>Lipid Profile</h3>
+            <p>Cholesterol and heart risk assessment.</p>
+            <button onclick="bookTest('Lipid Profile')">Book Appointment</button>
+        </div>
+    </div>
+</div>
+
+<div class="footer">
+    <p>&copy; 2026 <b>VITALDESK</b>. Providing Excellence in Healthcare.</p>
+</div>
+
+<script>
+    let currentUser = null;
+    window.VITALDESK_AUTH.guardPage({
+        loginUrl: "login.html",
+        onAuthenticated: (user) => { currentUser = user; }
+    });
+
+    function bookTest(testName) {
+        if (!currentUser) {
+            window.location.href = "login.html";
+            return;
+        }
+        const userName = prompt("Patient Name (min 2 characters):");
+        if (!userName || userName.trim().length < 2) {
+            alert("Please enter a valid patient name.");
+            return;
+        }
+        const userPhone = prompt("Contact Number (7–20 digits):");
+        if (!userPhone || !/^[0-9+\-\s()]{7,20}$/.test(userPhone.trim())) {
+            alert("Please enter a valid phone number.");
+            return;
+        }
+
+        const labId = "LAB" + Math.floor(100000 + Math.random() * 900000);
+        const labData = {
+            uid: currentUser.uid,
+            id: labId,
+            test_type: testName,
+            patient_name: userName.trim(),
+            patient_phone: userPhone.trim()
+        };
+        sessionStorage.setItem('pendingBooking', JSON.stringify({ type: "Lab: " + testName, amount: "1200", dbFolder: "lab_bookings", data: labData }));
+        window.location.href = "payment.html";
+    }
+</script>
+
+</body>
+</html>

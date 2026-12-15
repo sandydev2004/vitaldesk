@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hospital Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script>
+    <script src="firebase-config.js"></script>
+    <style>
+
+        *{
+            margin:0;
+            padding:0;
+            box-sizing:border-box;
+            font-family: 'Roboto', sans-serif;
+        }
+
+        body{
+            display:flex;
+            background:#f4f6f9;
+        }
+
+        /* ===== Sidebar ===== */
+        .sidebar{
+            width:220px;
+            height:100vh;
+            background:linear-gradient(180deg,#1e3c72,#2a5298);
+            color:white;
+            padding-top:20px;
+            position:fixed;
+        }
+
+        .sidebar h2{
+            text-align:center;
+            margin-bottom:30px;
+        }
+
+        .sidebar a{
+            display:block;
+            padding:12px 20px;
+            color:white;
+            text-decoration:none;
+            transition:0.3s;
+        }
+
+        .sidebar a:hover{
+            background:rgba(255,255,255,0.2);
+            padding-left:25px;
+        }
+
+        /* ===== Main Content ===== */
+        .main{
+            margin-left:220px;
+            width:100%;
+        }
+
+        /* ===== Top Navbar ===== */
+        .topbar{
+            background:white;
+            padding:15px 25px;
+            box-shadow:0 2px 10px rgba(0,0,0,0.1);
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+        }
+
+        .topbar h3{
+            color:#1e3c72;
+        }
+
+        .logout-btn{
+            padding:8px 15px;
+            background:red;
+            color:white;
+            border:none;
+            border-radius:20px;
+            cursor:pointer;
+        }
+
+        .logout-btn:hover{
+            opacity:0.8;
+        }
+
+        /* ===== Cards Section ===== */
+        .cards{
+            padding:30px;
+            display:flex;
+            gap:25px;
+            flex-wrap:wrap;
+        }
+
+        .card{
+            flex:1;
+            min-width:220px;
+            background:white;
+            padding:25px;
+            border-radius:12px;
+            box-shadow:0 10px 25px rgba(0,0,0,0.08);
+            transition:0.3s;
+            cursor:pointer;
+            text-align:center;
+        }
+
+        .card:hover{
+            transform:translateY(-8px);
+        }
+
+        .card h4{
+            margin-bottom:10px;
+            color:#2a5298;
+        }
+
+        .card h2{
+            font-size:32px;
+            margin-bottom:8px;
+            color:#1e3c72;
+        }
+
+        .card p{
+            font-size:14px;
+            color:#666;
+        }
+
+        @media (max-width: 768px) {
+            body { flex-direction: column; }
+            .sidebar { width: 100%; height: auto; position: static; padding: 12px 10px; }
+            .sidebar h2 { margin-bottom: 12px; }
+            .sidebar a { display: inline-block; padding: 8px 12px; }
+            .main { margin-left: 0; }
+            .cards { padding: 16px; }
+        }
+
+    </style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<div class="sidebar">
+    <h2>Hospital</h2>
+    <a href="dashboard.html">Dashboard</a>
+    <a href="doctor.html" id="dashboard-doctor-link" style="display: none;">Doctor Portal</a>
+    <a href="admin.html" id="dashboard-admin-link" style="display: none;">Admin Panel</a>
+    <a href="h home page.html">Home Portal</a>
+    <a href="doctorsc.html">Doctors</a>
+    <a href="APP.HTML">Appointments</a>
+    <a href="lab.html">Book Lab Test</a>
+    <a href="my-records.html">Labs &amp; Prescriptions</a>
+    <a href="oderhistry.html">Orders</a>
+</div>
+
+<!-- Main Content -->
+<div class="main">
+
+    <!-- Top Bar -->
+    <div class="topbar">
+        <h3>Hospital Digital Dashboard</h3>
+        <button class="logout-btn" onclick="logout()">Logout</button>
+    </div>
+
+    <!-- Cards -->
+    <div class="cards">
+
+        <div class="card">
+            <h4 id="card1-title">My Appointments</h4>
+            <h2 id="patients">...</h2>
+            <p id="card1-sub">Loading from Firebase</p>
+        </div>
+
+        <div class="card">
+            <h4 id="card2-title">Available Doctors</h4>
+            <h2 id="doctors">...</h2>
+            <p id="card2-sub">Verified Doctors</p>
+        </div>
+
+        <div class="card">
+            <h4 id="card3-title">My Medicine Orders</h4>
+            <h2 id="appointments">...</h2>
+            <p id="card3-sub">Loading from Firebase</p>
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+firebase.initializeApp(window.VITALDESK_FIREBASE_CONFIG);
+const auth = firebase.auth();
+
+function setCardMetric(numId, value, subId, subText) {
+    const numEl = document.getElementById(numId);
+    const subEl = subId ? document.getElementById(subId) : null;
+    if (subEl && subText !== undefined) subEl.innerText = subText;
+    if (!numEl) return;
+    if (typeof value === "number" && Number.isFinite(value)) {
+        animateCounter(numId, value);
+    } else {
+        numEl.innerText = String(value);
+    }
+}
+
+async function fetchJsonAuth(url, token) {
+    const res = await fetch(url, { headers: { "Authorization": "Bearer " + token } });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    return res.json();
+}
+
+auth.onAuthStateChanged(async (user) => {
+    if (!user) {
+        window.location.href = "login.html";
+        return;
+    }
+
+    try {
+        const tokenResult = await user.getIdTokenResult(true);
+        const token = tokenResult.token;
+        const claims = tokenResult.claims || {};
+        const me = await fetchJsonAuth("/api/auth/me", token);
+
+        if (claims.superAdmin === true && me.isSuperAdmin === true) {
+            const adminLink = document.getElementById("dashboard-admin-link");
+            if (adminLink) adminLink.style.display = "block";
+
+            document.getElementById("card1-title").innerText = "Total Patients";
+            document.getElementById("card2-title").innerText = "Available Doctors";
+            document.getElementById("card3-title").innerText = "Appointments";
+
+            const [analytics, rtdbSummary] = await Promise.all([
+                fetchJsonAuth("/api/admin/analytics", token),
+                fetchJsonAuth("/api/admin/rtdb-summary", token)
+            ]);
+            const breakdown = analytics.roleBreakdown || {};
+            const counts = rtdbSummary.counts || {};
+            setCardMetric("patients", Number(breakdown.patient ?? analytics.totalUsers ?? 0), "card1-sub", "Registered Patient Accounts");
+            setCardMetric("doctors", Number(breakdown.doctor ?? 0), "card2-sub", "Verified Doctor Accounts");
+            setCardMetric("appointments", Number(counts.appointments ?? 0), "card3-sub", "Live Hospital Appointments");
+            return;
+        }
+
+        if (claims.role === "doctor" && me.role === "doctor") {
+            const doctorLink = document.getElementById("dashboard-doctor-link");
+            if (doctorLink) doctorLink.style.display = "block";
+
+            document.getElementById("card1-title").innerText = "Assigned Appointments";
+            document.getElementById("card2-title").innerText = "Assigned Labs";
+            document.getElementById("card3-title").innerText = "Prescriptions";
+
+            const [docAppts, docLabs, docRx] = await Promise.all([
+                fetchJsonAuth("/api/doctor/appointments", token),
+                fetchJsonAuth("/api/doctor/lab-bookings", token),
+                fetchJsonAuth("/api/doctor/prescriptions", token)
+            ]);
+            setCardMetric("patients", (docAppts.appointments || []).length, "card1-sub", "Assigned to You");
+            setCardMetric("doctors", (docLabs.labBookings || []).length, "card2-sub", "Assigned Lab Bookings");
+            setCardMetric("appointments", (docRx.prescriptions || []).length, "card3-sub", "Assigned Prescriptions");
+            return;
+        }
+
+        const [docsRes, apptsRes, ordersRes] = await Promise.all([
+            fetchJsonAuth("/api/auth/doctors", token),
+            fetchJsonAuth("/api/patient/appointments", token),
+            fetchJsonAuth("/api/patient/orders", token)
+        ]);
+        setCardMetric("patients", (apptsRes.appointments || []).length, "card1-sub", "Your Booked Appointments");
+        setCardMetric("doctors", (docsRes.doctors || []).length, "card2-sub", "Verified Doctors Online");
+        setCardMetric("appointments", (ordersRes.orders || []).length, "card3-sub", "Your Medicine Orders");
+    } catch (err) {
+        setCardMetric("patients", "0", "card1-sub", "Unable to load (" + (err.message || "error") + ")");
+        setCardMetric("doctors", "0", "card2-sub", "Unable to load");
+        setCardMetric("appointments", "0", "card3-sub", "Unable to load");
+    }
+});
+
+async function logout(){
+    try {
+        const user = auth.currentUser;
+        if (user) {
+            const idToken = await user.getIdToken();
+            const logId = sessionStorage.getItem("vitaldesk_auth_log_id") || localStorage.getItem("vitaldesk_auth_log_id") || "";
+            await fetch("/api/auth/logout-event", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer " + idToken
+                },
+                body: JSON.stringify({ logId })
+            }).catch(() => {});
+        }
+    } finally {
+        sessionStorage.removeItem("vitaldesk_auth_log_id");
+        localStorage.removeItem("vitaldesk_auth_log_id");
+        await auth.signOut();
+        alert("Logged Out Successfully");
+        window.location.href="login.html";
+    }
+}
+
+// Counter Animation
+function animateCounter(id, target){
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (target <= 0) {
+        el.innerText = "0";
+        return;
+    }
+    let count = 0;
+    let speed = Math.max(1, target / 30);
+
+    let update = setInterval(function(){
+        count += speed;
+        if(count >= target){
+            count = target;
+            clearInterval(update);
+        }
+        el.innerText = Math.floor(count);
+    }, 20);
+}
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Call Ambulance | DocTery</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Roboto', sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #6a11cb, #2575fc); /* Blue-Purple Gradient */
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        /* ===== Ambulance Card Style ===== */
+        .ambulance-card {
+            background: linear-gradient(135deg, #58e0ed, #5bd7e8); /* Pink-Orange */
+            padding: 50px 40px;
+            border-radius: 20px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.2);
+            width: 500px;
+            max-width: 90%;
+            color: #fff;
+            text-align: center;
+            position: relative;
+        }
+
+        .ambulance-card h2 {
+            font-size: 36px;
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+
+        .ambulance-card p {
+            font-size: 18px;
+            margin-bottom: 30px;
+        }
+
+        .ambulance-card form .form-group {
+            margin-bottom: 20px;
+            text-align: left;
+        }
+
+        .ambulance-card form label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+        }
+
+        .ambulance-card form input,
+        .ambulance-card form textarea {
+            width: 100%;
+            padding: 14px;
+            border-radius: 12px;
+            border: none;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+
+        .ambulance-card form input:focus,
+        .ambulance-card form textarea:focus {
+            outline: 2px solid #ffeb3b;
+        }
+
+        .ambulance-card form textarea {
+            height: 100px;
+            resize: none;
+        }
+
+        .ambulance-card button {
+            background: linear-gradient(90deg, #00f0ff, #ff00ff);
+            color: #fff;
+            font-size: 18px;
+            font-weight: 600;
+            padding: 15px 30px;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-top: 10px;
+            box-shadow: 0 0 10px #00f0ff, 0 0 20px #ff00ff;
+        }
+
+        .ambulance-card button:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 20px #00f0ff, 0 0 40px #ff00ff;
+        }
+
+        /* Footer */
+        .footer {
+            margin-top: 40px;
+            color: #fff;
+            text-align: center;
+        }
+
+        .footer a {
+            color: #fff;
+            text-decoration: none;
+            margin: 0 10px;
+        }
+
+        /* Responsive */
+        @media screen and (max-width: 600px) {
+            .ambulance-card {
+                padding: 30px 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="ambulance-card">
+        <h2>Call Ambulance</h2>
+        <p>In case of an emergency, fill out your details and we'll dispatch an ambulance immediately.</p>
+
+        <form action="#" method="POST">
+            <div class="form-group">
+                <label for="name">Your Name:</label>
+                <input type="text" id="name" name="name" required>
+            </div>
+
+            <div class="form-group">
+                <label for="phone">Contact Number:</label>
+                <input type="tel" id="phone" name="phone" required>
+            </div>
+
+            <div class="form-group">
+                <label for="address">Emergency Address:</label>
+                <textarea id="address" name="address" required></textarea>
+            </div>
+
+            <button type="submit">Request Ambulance</button>
+        </form>
+        <script>
+    // Submit Emergency Ambulance request via validated, rate-limited backend API (no public RTDB writes)
+    document.querySelector('form').addEventListener('submit', async function(e) {
+        e.preventDefault();
+
+        const pName = document.getElementById('name').value.trim();
+        const pPhone = document.getElementById('phone').value.trim();
+        const pAddr = document.getElementById('address').value.trim();
+        const btn = this.querySelector('button[type="submit"]');
+        btn.disabled = true;
+
+        try {
+            const res = await fetch('/api/public/ambulance', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: pName, phone: pPhone, address: pAddr })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                alert("Error: " + (data.error || "Unable to submit ambulance request."));
+                return;
+            }
+            alert("🚨 Details saved! Opening Dialer now...");
+            window.location.href = "tel:102";
+            document.querySelector('form').reset();
+        } catch (err) {
+            alert("Network Error: " + err.message);
+        } finally {
+            btn.disabled = false;
+        }
+    });
+    </script>
+    </div>
+
+    <div class="footer">
+        &copy; 2025 DOCTERY. All rights reserved.
+        <br>
+        <a href="viedo.html">Live Chat</a> | 
+        <a href="h home page.html">Home</a>
+    </div>
+
+</body>
+</html>
