@@ -129,6 +129,27 @@
             text-decoration: none;
             font-weight: 600;
             transition: 0.3s;
+            display: inline-block;
+        }
+        .doc-meta {
+            font-size: 13px !important;
+            color: #475569;
+            margin-bottom: 8px !important;
+            line-height: 1.4;
+        }
+        .doc-badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            margin-bottom: 10px;
+            background: #dcfce7;
+            color: #166534;
+        }
+        .doc-badge.unavail {
+            background: #fee2e2;
+            color: #991b1b;
         }
 
         .doctor-card a:hover {
@@ -189,49 +210,70 @@
     <!-- DOCTOR SCHEDULE PAGE -->
     <div class="doctor-schedule">
         <h2>Our Expert Doctors</h2>
-        <div class="doctor-list">
-            <!-- Doctor 1 -->
-            <div class="doctor-card">
-                <img src="https://tse3.mm.bing.net/th/id/OIP.PBPYVES_vO2MW-UMqpAXQgHaHa?pid=Api&P=0&h=180" alt="Dr. John Doe">
-                <h3>Dr. John Doe</h3>
-                <h4>VITALDESK</h4>
-                <p>Cardiologist</p>
-                <a href="book1.html?doctor=Dr.%20John%20Doe">Book Appointment</a>
-            </div>
-            <!-- Doctor 2 -->
-            <div class="doctor-card">
-                <img src="https://tse1.mm.bing.net/th/id/OIP.ADpkiHRta4KsXkdye6a8IwHaHa?pid=Api&P=0&h=180" alt="Dr. Aysha khan">
-                <h3>Dr. Aysha Khan</h3>
-                <h4>VITALDESK</h4>
-                <p>Neurologist</p>
-                <a href="book1.html?doctor=Dr.%20Aysha%20Khan">Book Appointment</a>
-            </div>
-            <!-- Doctor 3 -->
-            <div class="doctor-card">
-                <img src="https://tse4.mm.bing.net/th/id/OIP.A49lx_97L7fV7S_f3k_maQHaHa?pid=Api&P=0&h=180" alt="Dr. Mark Lee">
-                <h3>Dr. Mark Lee</h3>
-                <h4>VITALDESK</h4>
-                <p>Dermatologist</p>
-                <a href="book1.html?doctor=Dr.%20Mark%20Lee">Book Appointment</a>
-            </div>
-            <!-- Doctor 4 -->
-            <div class="doctor-card">
-                <img src="https://static.vecteezy.com/system/resources/previews/027/394/886/original/doctor-lady-friendly-smiling-arms-crossed-png.png" alt="Dr. Lisa Ray">
-                <h3>Dr. Lisa Ray</h3>
-                <h4>VITALDESK</h4>
-                <p>Orthopedist</p>
-                <a href="book1.html?doctor=Dr.%20Lisa%20Ray">Book Appointment</a>
-            </div>
+        <div class="doctor-list" id="doctor-list">
+            <p style="color:#1a3d63;font-weight:600;font-size:16px;">Loading Expert Doctors from VITALDESK...</p>
         </div>
     </div>
 
     <div class="footer">
+        <a href="doctorsc.html">Doctor Schedules</a>
         <a href="viedo.html">Live Chat</a>
         <a href="APP.HTML">My Appointments</a>
     </div>
 
 <script>
     window.VITALDESK_AUTH.guardPage({ loginUrl: "login.html" });
+
+    function escapeDocHtml(str) {
+        return String(str ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    }
+
+    async function loadDynamicDoctors() {
+        const listEl = document.getElementById("doctor-list");
+        try {
+            const res = await fetch("/api/public/cms/doctors", { cache: "no-store" });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || "Unable to load doctors");
+            const doctors = Array.isArray(data.doctors) ? data.doctors : [];
+            if (!doctors.length) {
+                listEl.innerHTML = `<p style="color:#1a3d63;font-weight:600;">No doctors are currently published.</p>`;
+                return;
+            }
+            listEl.innerHTML = doctors.map((d) => {
+                const isAvail = String(d.availability || "Available") === "Available";
+                const params = new URLSearchParams({
+                    doctor: d.name || "Doctor",
+                    doctorId: d.id || ""
+                });
+                if (d.doctorUid) params.set("doctorUid", d.doctorUid);
+                if (d.consultationFee) params.set("fee", String(d.consultationFee));
+                const actionHtml = isAvail
+                    ? `<a href="book1.html?${params.toString()}">Book Appointment</a>`
+                    : `<span class="doc-badge unavail">${escapeDocHtml(d.availability)}</span>`;
+
+                return `
+                    <div class="doctor-card">
+                        <img src="${escapeDocHtml(d.profileImage || "https://cdn-icons-png.flaticon.com/512/3774/3774299.png")}" alt="${escapeDocHtml(d.name)}" onerror="this.src='https://cdn-icons-png.flaticon.com/512/3774/3774299.png'">
+                        <h3>${escapeDocHtml(d.name)}</h3>
+                        <h4>${escapeDocHtml(d.qualification || "VITALDESK Specialist")}</h4>
+                        <p>${escapeDocHtml(d.specialization)}</p>
+                        <p class="doc-meta">${escapeDocHtml(d.availableDays || "Mon–Fri")} • ${escapeDocHtml(d.timing || "10AM–4PM")}<br>Fee: <b>₹${escapeDocHtml(d.consultationFee || 500)}</b> • ${escapeDocHtml(d.experience || "")}</p>
+                        ${isAvail ? `<div class="doc-badge">Available</div><br>` : ""}
+                        ${actionHtml}
+                    </div>
+                `;
+            }).join("");
+        } catch (err) {
+            listEl.innerHTML = `<p style="color:#b91c1c;font-weight:600;">Error loading doctors: ${escapeDocHtml(err.message)}</p>`;
+        }
+    }
+
+    loadDynamicDoctors();
 </script>
 </body>
 </html>

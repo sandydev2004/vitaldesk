@@ -16,6 +16,18 @@ const {
 } = require("../middleware/auth");
 const { sendNotification } = require("../utils/notifications");
 const {
+    CMS_CONTENT_SECTIONS,
+    DEFAULT_DOCTOR_IMAGE,
+    DEFAULT_MEDICINE_IMAGE,
+    DEFAULT_SERVICE_IMAGE,
+    sanitizeImageUrl,
+    normalizeSlugKey,
+    ensureCmsInitialized,
+    readCmsSnapshot,
+    writeAdminAuditLog,
+    readAdminAuditLogs
+} = require("../utils/cmsStore");
+const {
     getRazorpayCredentials,
     getRazorpayWebhookSecret,
     razorpayApiRequest,
@@ -141,9 +153,12 @@ router.get("/me", (req, res) => {
  */
 router.get("/analytics", async (req, res) => {
     try {
-        const [users, logsSnap] = await Promise.all([
+        const [users, logsSnap, cms, appointments, auditData] = await Promise.all([
             listAllUsersMerged(),
-            getFirestore().collection("auth_logs").orderBy("loginTimestamp", "desc").get()
+            getFirestore().collection("auth_logs").orderBy("loginTimestamp", "desc").get(),
+            readCmsSnapshot({ includeInactive: true }).catch(() => ({ doctors: [], medicines: [], services: [], siteContent: {}, contentItems: {} })),
+            readRtdbCollection("appointments").catch(() => []),
+            readAdminAuditLogs({ limit: 8, page: 1 }).catch(() => ({ logs: [] }))
         ]);
 
         const roleBreakdown = { admin: 0, doctor: 0, patient: 0, staff: 0 };
@@ -168,13 +183,53 @@ router.get("/analytics", async (req, res) => {
             }
         });
 
+        let pendingAppointments = 0;
+        let approvedAppointments = 0;
+        appointments.forEach((item) => {
+            const st = String((item.value && item.value.status) || "").trim();
+            if (st === "Pending" || st === "Paid") pendingAppointments += 1;
+            if (st === "Approved" || st === "Confirmed") approvedAppointments += 1;
+        });
+
+        const recentRegistrations = [...users]
+            .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
+            .slice(0, 5)
+            .map((u) => ({
+                uid: u.uid,
+                fullName: u.fullName,
+                email: u.email,
+                role: u.role,
+                createdAt: u.createdAt
+            }));
+
+        const recentAppointments = appointments.slice(0, 5).map((a) => ({
+            key: a.key,
+            name: (a.value && a.value.name) || "Patient",
+            doctor: (a.value && a.value.doctor) || "Doctor",
+            status: (a.value && a.value.status) || "Paid",
+            createdAt: (a.value && (a.value.appointmentDate || a.value.createdAt)) || ""
+        }));
+
         return res.json({
             totalUsers: users.length,
+            totalPatients: roleBreakdown.patient,
+            totalDoctors: cms.doctors.length,
+            activeDoctors: cms.doctors.filter((d) => d.active !== false).length,
+            totalMedicines: cms.medicines.length,
+            activeMedicines: cms.medicines.filter((m) => m.active !== false).length,
+            totalServices: cms.services.length,
+            activeServices: cms.services.filter((s) => s.active !== false).length,
+            totalAppointments: appointments.length,
+            pendingAppointments,
+            approvedAppointments,
             activeSessions,
             successfulLogins,
             failedLogins,
             roleBreakdown,
-            recentActivities
+            recentActivities,
+            recentRegistrations,
+            recentAppointments,
+            recentAuditLogs: auditData.logs || []
         });
     } catch (err) {
         console.error("[VITALDESK] /api/admin/analytics error:", err.message);
@@ -310,6 +365,15 @@ router.patch("/users/:uid/role", async (req, res) => {
                 },
                 { merge: true }
             );
+
+        await writeAdminAuditLog({
+            adminUid: req.user.uid,
+            adminEmail: req.user.email,
+            action: "USER_ROLE_UPDATE",
+            collection: "users",
+            recordId: uid,
+            summary: `Updated role for ${userRecord.email || uid} to ${nextRole}`
+        });
 
         return res.json({
             uid,
@@ -542,6 +606,15 @@ router.post("/doctors", async (req, res) => {
             updatedAt: FieldValue.serverTimestamp()
         }, { merge: true });
 
+        await writeAdminAuditLog({
+            adminUid: req.user.uid,
+            adminEmail: req.user.email,
+            action: "DOCTOR_ACCOUNT_CREATE",
+            collection: "doctors",
+            recordId: userRecord.uid,
+            summary: `Created verified Doctor account: ${fullName} (${email})`
+        });
+
         return res.status(201).json({
             uid: userRecord.uid,
             fullName,
@@ -630,7 +703,7 @@ router.patch("/rtdb/:collection/:key/assign-doctor", async (req, res) => {
 });
 
 const RTDB_COLLECTION_STATUSES = {
-    appointments: new Set(["Paid", "Confirmed", "Completed", "Cancelled"]),
+    appointments: new Set(["Pending", "Paid", "Approved", "Confirmed", "Rejected", "Completed", "Cancelled"]),
     orders: new Set(["Paid & Pending", "Packed", "Dispatched", "Delivered", "Cancelled"]),
     lab_bookings: new Set(["Paid", "Sample Collected", "Report Ready", "Cancelled"]),
     ambulance_requests: new Set(["Requested", "Dispatched", "Arrived", "Completed"]),
@@ -806,6 +879,15 @@ router.patch("/rtdb/:collection/:key", async (req, res) => {
                 relatedId: key
             });
         }
+
+        await writeAdminAuditLog({
+            adminUid: req.user.uid,
+            adminEmail: req.user.email,
+            action: "RECORD_STATUS_UPDATE",
+            collection,
+            recordId: key,
+            summary: `Updated ${collection} (${key}) status to "${status}"`
+        });
 
         return res.json({ key, status });
     } catch (err) {
@@ -1400,10 +1482,819 @@ router.delete("/rtdb/:collection/:key", async (req, res) => {
         }
 
         await ref.remove();
+        await writeAdminAuditLog({
+            adminUid: req.user.uid,
+            adminEmail: req.user.email,
+            action: "RECORD_DELETE",
+            collection,
+            recordId: key,
+            summary: `Deleted record ${key} from ${collection}`
+        });
         return res.json({ deleted: true, key });
     } catch (err) {
         console.error("[VITALDESK] DELETE /api/admin/rtdb/:collection/:key error:", err.message);
         return res.status(500).json({ error: "Failed to delete record." });
+    }
+});
+
+// ============================================================================
+// ADMIN ACTIVITY / AUDIT LOGS & DYNAMIC CMS ROUTES
+// ============================================================================
+
+/**
+ * GET /api/admin/audit-logs
+ * Reads immutable Admin Activity Logs from Cloud Firestore.
+ */
+router.get("/audit-logs", async (req, res) => {
+    try {
+        const search = String(req.query.search || "").trim();
+        const action = String(req.query.action || "all").trim();
+        const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+        const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 25));
+
+        const data = await readAdminAuditLogs({ search, action, limit, page });
+        return res.json(data);
+    } catch (err) {
+        console.error("[VITALDESK][Audit] GET /api/admin/audit-logs error:", err.message);
+        return res.status(500).json({ error: "Failed to load admin activity logs." });
+    }
+});
+
+async function checkStorageAvailability() {
+    try {
+        const bucket = getStorage().bucket();
+        const [exists] = await bucket.exists();
+        return Boolean(exists);
+    } catch (_) {
+        return false;
+    }
+}
+
+/**
+ * GET /api/admin/cms/all
+ * Returns full CMS state (including inactive/unpublished items) plus Firebase Storage status.
+ */
+router.get("/cms/all", async (req, res) => {
+    try {
+        const [cms, storageAvailable] = await Promise.all([
+            readCmsSnapshot({ includeInactive: true }),
+            checkStorageAvailability()
+        ]);
+        return res.json({ ...cms, storageAvailable });
+    } catch (err) {
+        console.error("[VITALDESK][CMS] GET /api/admin/cms/all error:", err.message);
+        return res.status(500).json({ error: "Failed to load CMS content." });
+    }
+});
+
+/**
+ * POST /api/admin/cms/upload-image
+ * Uploads a validated CMS image to Firebase Storage if bucket is enabled; returns setup guidance otherwise.
+ */
+router.post("/cms/upload-image", async (req, res) => {
+    try {
+        const folder = sanitizeAdminText(req.body && req.body.folder, 32).toLowerCase() || "general";
+        if (!/^(doctors|medicines|services|gallery|general)$/.test(folder)) {
+            return res.status(400).json({ error: "Invalid image upload folder." });
+        }
+
+        const dataUrl = String((req.body && req.body.fileBase64) || "").trim();
+        const match = dataUrl.match(/^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=]+)$/i);
+        if (!match) {
+            return res.status(400).json({ error: "Valid JPG, PNG, or WEBP base64 image is required." });
+        }
+
+        const ext = match[1].toLowerCase() === "jpg" ? "jpeg" : match[1].toLowerCase();
+        const buffer = Buffer.from(match[2], "base64");
+        if (buffer.length <= 0 || buffer.length > 3 * 1024 * 1024) {
+            return res.status(400).json({ error: "Image must be between 1 byte and 3 MB." });
+        }
+
+        const bucket = getStorage().bucket();
+        const [exists] = await bucket.exists().catch(() => [false]);
+        if (!exists) {
+            return res.status(503).json({
+                code: "STORAGE_NOT_ENABLED",
+                error: "Firebase Storage bucket is not enabled on this project yet. Enable Storage in Firebase Console or paste a direct Image URL instead."
+            });
+        }
+
+        const filename = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
+        const storagePath = `cms/${folder}/${filename}`;
+        await bucket.file(storagePath).save(buffer, {
+            resumable: false,
+            metadata: { contentType: `image/${ext}` }
+        });
+
+        const url = `/api/public/cms/media/${folder}/${filename}`;
+        await writeAdminAuditLog({
+            adminUid: req.user.uid,
+            adminEmail: req.user.email,
+            action: "CMS_IMAGE_UPLOAD",
+            collection: `cms/${folder}`,
+            recordId: filename,
+            summary: `Uploaded CMS image to Firebase Storage: ${storagePath}`
+        });
+
+        return res.status(201).json({ url, storagePath });
+    } catch (err) {
+        console.error("[VITALDESK][CMS] POST /api/admin/cms/upload-image error:", err.message);
+        return res.status(500).json({ error: "Failed to upload CMS image." });
+    }
+});
+
+function parseSlotsInput(slotsInput) {
+    if (Array.isArray(slotsInput)) {
+        return slotsInput.map((s) => sanitizeAdminText(String(s), 40)).filter(Boolean).slice(0, 20);
+    }
+    return String(slotsInput || "")
+        .split(",")
+        .map((s) => sanitizeAdminText(s, 40))
+        .filter(Boolean)
+        .slice(0, 20);
+}
+
+function validateDoctorPayload(body, existing = {}) {
+    const name = sanitizeAdminText(body.name, 120);
+    const specialization = sanitizeAdminText(body.specialization, 100);
+    const qualification = sanitizeAdminText(body.qualification, 140) || "MBBS, MD";
+    const experience = sanitizeAdminText(body.experience, 60) || "5 Years";
+    const consultationFee = Number(body.consultationFee);
+    const availability = sanitizeAdminText(body.availability, 40) || "Available";
+    const availableDays = sanitizeAdminText(body.availableDays, 80) || "Mon–Fri";
+    const timing = sanitizeAdminText(body.timing, 80) || "10:00 AM – 4:00 PM";
+    const slots = parseSlotsInput(body.slots !== undefined ? body.slots : existing.slots);
+    const description = sanitizeAdminText(body.description, 600);
+    const contactInfo = sanitizeAdminText(body.contactInfo, 200);
+    const profileImage = sanitizeImageUrl(body.profileImage, existing.profileImage || DEFAULT_DOCTOR_IMAGE);
+    const doctorUid = sanitizeAdminText(body.doctorUid, 128) || existing.doctorUid || null;
+    const active = body.active !== undefined ? Boolean(body.active) : (existing.active !== undefined ? Boolean(existing.active) : true);
+
+    if (name.length < 2) return { error: "Doctor name must be at least 2 characters." };
+    if (specialization.length < 2) return { error: "Specialization is required." };
+    if (!Number.isFinite(consultationFee) || consultationFee < 50 || consultationFee > 50000) {
+        return { error: "Consultation fee must be between ₹50 and ₹50,000." };
+    }
+
+    return {
+        data: {
+            name,
+            specialization,
+            qualification,
+            experience,
+            consultationFee: Math.round(consultationFee),
+            availability,
+            availableDays,
+            timing,
+            slots: slots.length ? slots : ["10:00 AM", "11:30 AM", "02:00 PM", "04:00 PM"],
+            description,
+            contactInfo,
+            profileImage,
+            doctorUid,
+            active
+        }
+    };
+}
+
+router.post("/cms/doctors", async (req, res) => {
+    try {
+        await ensureCmsInitialized();
+        const parsed = validateDoctorPayload(req.body || {});
+        if (parsed.error) return res.status(400).json({ error: parsed.error });
+
+        const id = normalizeSlugKey(parsed.data.name, "doc");
+        const nowIso = new Date().toISOString();
+        const record = {
+            id,
+            ...parsed.data,
+            createdAtIso: nowIso,
+            updatedAtIso: nowIso,
+            updatedByUid: req.user.uid
+        };
+
+        const rtdb = getDatabase();
+        await Promise.all([
+            rtdb.ref(`cms/doctors/${id}`).set(record),
+            rtdb.ref("cms/_seeded/doctors").set(true)
+        ]);
+
+        await writeAdminAuditLog({
+            adminUid: req.user.uid,
+            adminEmail: req.user.email,
+            action: "CMS_DOCTOR_CREATE",
+            collection: "cms/doctors",
+            recordId: id,
+            summary: `Added doctor "${record.name}" (${record.specialization}, ₹${record.consultationFee})`
+        });
+
+        return res.status(201).json({ doctor: record });
+    } catch (err) {
+        console.error("[VITALDESK][CMS] POST /cms/doctors error:", err.message);
+        return res.status(500).json({ error: "Failed to save doctor." });
+    }
+});
+
+router.put("/cms/doctors/:id", async (req, res) => {
+    try {
+        await ensureCmsInitialized();
+        const id = String(req.params.id || "").trim();
+        if (!id || !/^[a-zA-Z0-9_-]+$/.test(id)) return res.status(400).json({ error: "Invalid doctor ID." });
+
+        const ref = getDatabase().ref(`cms/doctors/${id}`);
+        const snap = await ref.once("value");
+        if (!snap.exists()) return res.status(404).json({ error: "Doctor not found." });
+
+        const existing = snap.val() || {};
+        const parsed = validateDoctorPayload(req.body || {}, existing);
+        if (parsed.error) return res.status(400).json({ error: parsed.error });
+
+        const updated = {
+            ...existing,
+            id,
+            ...parsed.data,
+            updatedAtIso: new Date().toISOString(),
+            updatedByUid: req.user.uid
+        };
+        await ref.set(updated);
+
+        await writeAdminAuditLog({
+            adminUid: req.user.uid,
+            adminEmail: req.user.email,
+            action: "CMS_DOCTOR_UPDATE",
+            collection: "cms/doctors",
+            recordId: id,
+            summary: `Updated doctor "${updated.name}" (${updated.availableDays}, ${updated.timing}, ₹${updated.consultationFee})`
+        });
+
+        return res.json({ doctor: updated });
+    } catch (err) {
+        console.error("[VITALDESK][CMS] PUT /cms/doctors/:id error:", err.message);
+        return res.status(500).json({ error: "Failed to update doctor." });
+    }
+});
+
+router.patch("/cms/doctors/:id/toggle", async (req, res) => {
+    try {
+        await ensureCmsInitialized();
+        const id = String(req.params.id || "").trim();
+        if (!id || !/^[a-zA-Z0-9_-]+$/.test(id)) return res.status(400).json({ error: "Invalid doctor ID." });
+        const ref = getDatabase().ref(`cms/doctors/${id}`);
+        const snap = await ref.once("value");
+        if (!snap.exists()) return res.status(404).json({ error: "Doctor not found." });
+
+        const existing = snap.val() || {};
+        const nextActive = typeof req.body.active === "boolean" ? req.body.active : existing.active === false;
+        await ref.update({ active: nextActive, updatedAtIso: new Date().toISOString(), updatedByUid: req.user.uid });
+
+        await writeAdminAuditLog({
+            adminUid: req.user.uid,
+            adminEmail: req.user.email,
+            action: "CMS_DOCTOR_TOGGLE",
+            collection: "cms/doctors",
+            recordId: id,
+            summary: `${nextActive ? "Activated" : "Deactivated"} doctor "${existing.name || id}"`
+        });
+
+        return res.json({ id, active: nextActive });
+    } catch (err) {
+        console.error("[VITALDESK][CMS] PATCH /cms/doctors/:id/toggle error:", err.message);
+        return res.status(500).json({ error: "Failed to toggle doctor status." });
+    }
+});
+
+router.delete("/cms/doctors/:id", async (req, res) => {
+    try {
+        await ensureCmsInitialized();
+        const id = String(req.params.id || "").trim();
+        if (!id || !/^[a-zA-Z0-9_-]+$/.test(id)) return res.status(400).json({ error: "Invalid doctor ID." });
+        const ref = getDatabase().ref(`cms/doctors/${id}`);
+        const snap = await ref.once("value");
+        if (!snap.exists()) return res.status(404).json({ error: "Doctor not found." });
+
+        const existing = snap.val() || {};
+        await ref.remove();
+
+        await writeAdminAuditLog({
+            adminUid: req.user.uid,
+            adminEmail: req.user.email,
+            action: "CMS_DOCTOR_DELETE",
+            collection: "cms/doctors",
+            recordId: id,
+            summary: `Removed doctor "${existing.name || id}"`
+        });
+
+        return res.json({ deleted: true, id });
+    } catch (err) {
+        console.error("[VITALDESK][CMS] DELETE /cms/doctors/:id error:", err.message);
+        return res.status(500).json({ error: "Failed to delete doctor." });
+    }
+});
+
+function validateMedicinePayload(body, existing = {}) {
+    const name = sanitizeAdminText(body.name, 120);
+    const category = sanitizeAdminText(body.category, 80) || "General Medicine";
+    const price = Number(body.price);
+    const description = sanitizeAdminText(body.description, 400);
+    const imageUrl = sanitizeImageUrl(body.imageUrl, existing.imageUrl || DEFAULT_MEDICINE_IMAGE);
+    const availability = sanitizeAdminText(body.availability, 40) || "In Stock";
+    const requiresPrescription = body.requiresPrescription !== undefined
+        ? Boolean(body.requiresPrescription)
+        : Boolean(existing.requiresPrescription);
+    const active = body.active !== undefined ? Boolean(body.active) : (existing.active !== undefined ? Boolean(existing.active) : true);
+
+    if (name.length < 2) return { error: "Medicine name must be at least 2 characters." };
+    if (!Number.isFinite(price) || price < 1 || price > 100000) {
+        return { error: "Medicine price must be between ₹1 and ₹1,00,000." };
+    }
+
+    return {
+        data: {
+            name,
+            category,
+            price: Math.round(price),
+            description,
+            imageUrl,
+            requiresPrescription,
+            availability,
+            active
+        }
+    };
+}
+
+router.post("/cms/medicines", async (req, res) => {
+    try {
+        await ensureCmsInitialized();
+        const parsed = validateMedicinePayload(req.body || {});
+        if (parsed.error) return res.status(400).json({ error: parsed.error });
+
+        const id = normalizeSlugKey(parsed.data.name, "med");
+        const nowIso = new Date().toISOString();
+        const record = { id, ...parsed.data, createdAtIso: nowIso, updatedAtIso: nowIso, updatedByUid: req.user.uid };
+
+        const rtdb = getDatabase();
+        await Promise.all([
+            rtdb.ref(`cms/medicines/${id}`).set(record),
+            rtdb.ref("cms/_seeded/medicines").set(true)
+        ]);
+
+        await writeAdminAuditLog({
+            adminUid: req.user.uid,
+            adminEmail: req.user.email,
+            action: "CMS_MEDICINE_CREATE",
+            collection: "cms/medicines",
+            recordId: id,
+            summary: `Added medicine "${record.name}" (₹${record.price}, Rx: ${record.requiresPrescription})`
+        });
+
+        return res.status(201).json({ medicine: record });
+    } catch (err) {
+        console.error("[VITALDESK][CMS] POST /cms/medicines error:", err.message);
+        return res.status(500).json({ error: "Failed to create medicine." });
+    }
+});
+
+router.put("/cms/medicines/:id", async (req, res) => {
+    try {
+        await ensureCmsInitialized();
+        const id = String(req.params.id || "").trim();
+        if (!id || !/^[a-zA-Z0-9_-]+$/.test(id)) return res.status(400).json({ error: "Invalid medicine ID." });
+        const ref = getDatabase().ref(`cms/medicines/${id}`);
+        const snap = await ref.once("value");
+        if (!snap.exists()) return res.status(404).json({ error: "Medicine not found." });
+
+        const existing = snap.val() || {};
+        const parsed = validateMedicinePayload(req.body || {}, existing);
+        if (parsed.error) return res.status(400).json({ error: parsed.error });
+
+        const updated = { ...existing, id, ...parsed.data, updatedAtIso: new Date().toISOString(), updatedByUid: req.user.uid };
+        await ref.set(updated);
+
+        await writeAdminAuditLog({
+            adminUid: req.user.uid,
+            adminEmail: req.user.email,
+            action: "CMS_MEDICINE_UPDATE",
+            collection: "cms/medicines",
+            recordId: id,
+            summary: `Updated medicine "${updated.name}" (₹${updated.price}, ${updated.availability})`
+        });
+
+        return res.json({ medicine: updated });
+    } catch (err) {
+        console.error("[VITALDESK][CMS] PUT /cms/medicines/:id error:", err.message);
+        return res.status(500).json({ error: "Failed to update medicine." });
+    }
+});
+
+router.patch("/cms/medicines/:id/toggle", async (req, res) => {
+    try {
+        await ensureCmsInitialized();
+        const id = String(req.params.id || "").trim();
+        if (!id || !/^[a-zA-Z0-9_-]+$/.test(id)) return res.status(400).json({ error: "Invalid medicine ID." });
+        const ref = getDatabase().ref(`cms/medicines/${id}`);
+        const snap = await ref.once("value");
+        if (!snap.exists()) return res.status(404).json({ error: "Medicine not found." });
+
+        const existing = snap.val() || {};
+        const nextActive = typeof req.body.active === "boolean" ? req.body.active : existing.active === false;
+        await ref.update({ active: nextActive, updatedAtIso: new Date().toISOString(), updatedByUid: req.user.uid });
+
+        await writeAdminAuditLog({
+            adminUid: req.user.uid,
+            adminEmail: req.user.email,
+            action: "CMS_MEDICINE_TOGGLE",
+            collection: "cms/medicines",
+            recordId: id,
+            summary: `${nextActive ? "Activated" : "Deactivated"} medicine "${existing.name || id}"`
+        });
+
+        return res.json({ id, active: nextActive });
+    } catch (err) {
+        console.error("[VITALDESK][CMS] PATCH /cms/medicines/:id/toggle error:", err.message);
+        return res.status(500).json({ error: "Failed to toggle medicine status." });
+    }
+});
+
+router.delete("/cms/medicines/:id", async (req, res) => {
+    try {
+        await ensureCmsInitialized();
+        const id = String(req.params.id || "").trim();
+        if (!id || !/^[a-zA-Z0-9_-]+$/.test(id)) return res.status(400).json({ error: "Invalid medicine ID." });
+        const ref = getDatabase().ref(`cms/medicines/${id}`);
+        const snap = await ref.once("value");
+        if (!snap.exists()) return res.status(404).json({ error: "Medicine not found." });
+
+        const existing = snap.val() || {};
+        await ref.remove();
+
+        await writeAdminAuditLog({
+            adminUid: req.user.uid,
+            adminEmail: req.user.email,
+            action: "CMS_MEDICINE_DELETE",
+            collection: "cms/medicines",
+            recordId: id,
+            summary: `Deleted medicine "${existing.name || id}"`
+        });
+
+        return res.json({ deleted: true, id });
+    } catch (err) {
+        console.error("[VITALDESK][CMS] DELETE /cms/medicines/:id error:", err.message);
+        return res.status(500).json({ error: "Failed to delete medicine." });
+    }
+});
+
+function validateServicePayload(body, existing = {}) {
+    const name = sanitizeAdminText(body.name, 100);
+    const category = sanitizeAdminText(body.category, 60) || "Hospital Service";
+    const description = sanitizeAdminText(body.description, 500);
+    const imageUrl = sanitizeImageUrl(body.imageUrl, existing.imageUrl || DEFAULT_SERVICE_IMAGE);
+    const rawLink = sanitizeAdminText(body.actionLink, 120) || "book1.html";
+    const actionLink = /^[a-zA-Z0-9._\-\/%?=& ]+$/.test(rawLink) ? rawLink : "book1.html";
+    const actionLabel = sanitizeAdminText(body.actionLabel, 40) || "Explore";
+    const feeLabel = sanitizeAdminText(body.feeLabel, 40) || "";
+    const active = body.active !== undefined ? Boolean(body.active) : (existing.active !== undefined ? Boolean(existing.active) : true);
+
+    if (name.length < 2) return { error: "Service name must be at least 2 characters." };
+    if (description.length < 4) return { error: "Service description must be at least 4 characters." };
+
+    return {
+        data: { name, category, description, imageUrl, actionLink, actionLabel, feeLabel, active }
+    };
+}
+
+router.post("/cms/services", async (req, res) => {
+    try {
+        await ensureCmsInitialized();
+        const parsed = validateServicePayload(req.body || {});
+        if (parsed.error) return res.status(400).json({ error: parsed.error });
+
+        const id = normalizeSlugKey(parsed.data.name, "srv");
+        const nowIso = new Date().toISOString();
+        const record = { id, ...parsed.data, createdAtIso: nowIso, updatedAtIso: nowIso, updatedByUid: req.user.uid };
+
+        const rtdb = getDatabase();
+        await Promise.all([
+            rtdb.ref(`cms/services/${id}`).set(record),
+            rtdb.ref("cms/_seeded/services").set(true)
+        ]);
+
+        await writeAdminAuditLog({
+            adminUid: req.user.uid,
+            adminEmail: req.user.email,
+            action: "CMS_SERVICE_CREATE",
+            collection: "cms/services",
+            recordId: id,
+            summary: `Added hospital service "${record.name}"`
+        });
+
+        return res.status(201).json({ service: record });
+    } catch (err) {
+        console.error("[VITALDESK][CMS] POST /cms/services error:", err.message);
+        return res.status(500).json({ error: "Failed to create service." });
+    }
+});
+
+router.put("/cms/services/:id", async (req, res) => {
+    try {
+        await ensureCmsInitialized();
+        const id = String(req.params.id || "").trim();
+        if (!id || !/^[a-zA-Z0-9_-]+$/.test(id)) return res.status(400).json({ error: "Invalid service ID." });
+        const ref = getDatabase().ref(`cms/services/${id}`);
+        const snap = await ref.once("value");
+        if (!snap.exists()) return res.status(404).json({ error: "Service not found." });
+
+        const existing = snap.val() || {};
+        const parsed = validateServicePayload(req.body || {}, existing);
+        if (parsed.error) return res.status(400).json({ error: parsed.error });
+
+        const updated = { ...existing, id, ...parsed.data, updatedAtIso: new Date().toISOString(), updatedByUid: req.user.uid };
+        await ref.set(updated);
+
+        await writeAdminAuditLog({
+            adminUid: req.user.uid,
+            adminEmail: req.user.email,
+            action: "CMS_SERVICE_UPDATE",
+            collection: "cms/services",
+            recordId: id,
+            summary: `Updated service "${updated.name}"`
+        });
+
+        return res.json({ service: updated });
+    } catch (err) {
+        console.error("[VITALDESK][CMS] PUT /cms/services/:id error:", err.message);
+        return res.status(500).json({ error: "Failed to update service." });
+    }
+});
+
+router.patch("/cms/services/:id/toggle", async (req, res) => {
+    try {
+        await ensureCmsInitialized();
+        const id = String(req.params.id || "").trim();
+        if (!id || !/^[a-zA-Z0-9_-]+$/.test(id)) return res.status(400).json({ error: "Invalid service ID." });
+        const ref = getDatabase().ref(`cms/services/${id}`);
+        const snap = await ref.once("value");
+        if (!snap.exists()) return res.status(404).json({ error: "Service not found." });
+
+        const existing = snap.val() || {};
+        const nextActive = typeof req.body.active === "boolean" ? req.body.active : existing.active === false;
+        await ref.update({ active: nextActive, updatedAtIso: new Date().toISOString(), updatedByUid: req.user.uid });
+
+        await writeAdminAuditLog({
+            adminUid: req.user.uid,
+            adminEmail: req.user.email,
+            action: "CMS_SERVICE_TOGGLE",
+            collection: "cms/services",
+            recordId: id,
+            summary: `${nextActive ? "Activated" : "Deactivated"} service "${existing.name || id}"`
+        });
+
+        return res.json({ id, active: nextActive });
+    } catch (err) {
+        console.error("[VITALDESK][CMS] PATCH /cms/services/:id/toggle error:", err.message);
+        return res.status(500).json({ error: "Failed to toggle service status." });
+    }
+});
+
+router.delete("/cms/services/:id", async (req, res) => {
+    try {
+        await ensureCmsInitialized();
+        const id = String(req.params.id || "").trim();
+        if (!id || !/^[a-zA-Z0-9_-]+$/.test(id)) return res.status(400).json({ error: "Invalid service ID." });
+        const ref = getDatabase().ref(`cms/services/${id}`);
+        const snap = await ref.once("value");
+        if (!snap.exists()) return res.status(404).json({ error: "Service not found." });
+
+        const existing = snap.val() || {};
+        await ref.remove();
+
+        await writeAdminAuditLog({
+            adminUid: req.user.uid,
+            adminEmail: req.user.email,
+            action: "CMS_SERVICE_DELETE",
+            collection: "cms/services",
+            recordId: id,
+            summary: `Deleted service "${existing.name || id}"`
+        });
+
+        return res.json({ deleted: true, id });
+    } catch (err) {
+        console.error("[VITALDESK][CMS] DELETE /cms/services/:id error:", err.message);
+        return res.status(500).json({ error: "Failed to delete service." });
+    }
+});
+
+router.put("/cms/site-content", async (req, res) => {
+    try {
+        await ensureCmsInitialized();
+        const body = req.body || {};
+        const current = (await readCmsSnapshot({ includeInactive: true })).siteContent;
+
+        const hero = body.heroBanner || {};
+        const about = body.about || {};
+        const contact = body.contact || {};
+
+        const updated = {
+            heroBanner: {
+                title: sanitizeAdminText(hero.title, 80) || current.heroBanner.title,
+                subtitle: sanitizeAdminText(hero.subtitle, 240) || current.heroBanner.subtitle,
+                announcementBanner: sanitizeAdminText(hero.announcementBanner, 320),
+                announcementActive: hero.announcementActive !== undefined ? Boolean(hero.announcementActive) : current.heroBanner.announcementActive,
+                ctaPrimaryText: sanitizeAdminText(hero.ctaPrimaryText, 40) || current.heroBanner.ctaPrimaryText,
+                ctaSecondaryText: sanitizeAdminText(hero.ctaSecondaryText, 40) || current.heroBanner.ctaSecondaryText
+            },
+            about: {
+                heading: sanitizeAdminText(about.heading, 120) || current.about.heading,
+                description: sanitizeAdminText(about.description, 1000) || current.about.description,
+                mission: sanitizeAdminText(about.mission, 400),
+                active: about.active !== undefined ? Boolean(about.active) : current.about.active
+            },
+            contact: {
+                hospitalName: sanitizeAdminText(contact.hospitalName, 100) || current.contact.hospitalName,
+                address: sanitizeAdminText(contact.address, 240) || current.contact.address,
+                phone: sanitizeAdminText(contact.phone, 40) || current.contact.phone,
+                email: sanitizeAdminText(contact.email, 120) || current.contact.email,
+                workingHours: sanitizeAdminText(contact.workingHours, 200) || current.contact.workingHours,
+                emergencyPhone: sanitizeAdminText(contact.emergencyPhone, 30) || current.contact.emergencyPhone,
+                active: contact.active !== undefined ? Boolean(contact.active) : current.contact.active
+            },
+            updatedAtIso: new Date().toISOString(),
+            updatedByUid: req.user.uid
+        };
+
+        const rtdb = getDatabase();
+        await Promise.all([
+            rtdb.ref("cms/site_content").set(updated),
+            rtdb.ref("cms/_seeded/site_content").set(true)
+        ]);
+
+        await writeAdminAuditLog({
+            adminUid: req.user.uid,
+            adminEmail: req.user.email,
+            action: "CMS_SITE_CONTENT_UPDATE",
+            collection: "cms/site_content",
+            recordId: "site_content",
+            summary: "Updated homepage banner, about section, contact info, and working hours"
+        });
+
+        return res.json({ siteContent: updated });
+    } catch (err) {
+        console.error("[VITALDESK][CMS] PUT /cms/site-content error:", err.message);
+        return res.status(500).json({ error: "Failed to save website content." });
+    }
+});
+
+router.post("/cms/items/:section", async (req, res) => {
+    try {
+        await ensureCmsInitialized();
+        const section = String(req.params.section || "").trim();
+        if (!CMS_CONTENT_SECTIONS.has(section)) {
+            return res.status(400).json({ error: "Invalid CMS content section." });
+        }
+
+        const title = sanitizeAdminText(req.body && req.body.title, 140);
+        const subtitle = sanitizeAdminText(req.body && req.body.subtitle, 100);
+        const bodyText = sanitizeAdminText(req.body && req.body.body, 800);
+        const imageUrl = sanitizeImageUrl(req.body && req.body.imageUrl, "");
+        const published = req.body && req.body.published !== undefined ? Boolean(req.body.published) : true;
+        const sortOrder = Number(req.body && req.body.sortOrder) || 10;
+
+        if (title.length < 2) return res.status(400).json({ error: "Title must be at least 2 characters." });
+
+        const id = normalizeSlugKey(title, section.slice(0, 3));
+        const nowIso = new Date().toISOString();
+        const record = { id, section, title, subtitle, body: bodyText, imageUrl, published, sortOrder, createdAtIso: nowIso, updatedAtIso: nowIso, updatedByUid: req.user.uid };
+
+        const rtdb = getDatabase();
+        await Promise.all([
+            rtdb.ref(`cms/content_items/${section}/${id}`).set(record),
+            rtdb.ref("cms/_seeded/content_items").set(true)
+        ]);
+
+        await writeAdminAuditLog({
+            adminUid: req.user.uid,
+            adminEmail: req.user.email,
+            action: "CMS_ITEM_CREATE",
+            collection: `cms/${section}`,
+            recordId: id,
+            summary: `Added ${section} item "${title}"`
+        });
+
+        return res.status(201).json({ item: record });
+    } catch (err) {
+        console.error("[VITALDESK][CMS] POST /cms/items/:section error:", err.message);
+        return res.status(500).json({ error: "Failed to create content item." });
+    }
+});
+
+router.put("/cms/items/:section/:id", async (req, res) => {
+    try {
+        await ensureCmsInitialized();
+        const section = String(req.params.section || "").trim();
+        const id = String(req.params.id || "").trim();
+        if (!CMS_CONTENT_SECTIONS.has(section) || !id || !/^[a-zA-Z0-9_-]+$/.test(id)) {
+            return res.status(400).json({ error: "Invalid section or item ID." });
+        }
+
+        const ref = getDatabase().ref(`cms/content_items/${section}/${id}`);
+        const snap = await ref.once("value");
+        if (!snap.exists()) return res.status(404).json({ error: "Content item not found." });
+
+        const existing = snap.val() || {};
+        const title = sanitizeAdminText(req.body && req.body.title, 140);
+        if (title.length < 2) return res.status(400).json({ error: "Title must be at least 2 characters." });
+
+        const updated = {
+            ...existing,
+            id,
+            section,
+            title,
+            subtitle: sanitizeAdminText(req.body && req.body.subtitle, 100),
+            body: sanitizeAdminText(req.body && req.body.body, 800),
+            imageUrl: sanitizeImageUrl(req.body && req.body.imageUrl, existing.imageUrl || ""),
+            published: req.body && req.body.published !== undefined ? Boolean(req.body.published) : existing.published !== false,
+            sortOrder: Number(req.body && req.body.sortOrder) || existing.sortOrder || 10,
+            updatedAtIso: new Date().toISOString(),
+            updatedByUid: req.user.uid
+        };
+
+        await ref.set(updated);
+        await writeAdminAuditLog({
+            adminUid: req.user.uid,
+            adminEmail: req.user.email,
+            action: "CMS_ITEM_UPDATE",
+            collection: `cms/${section}`,
+            recordId: id,
+            summary: `Updated ${section} item "${title}"`
+        });
+
+        return res.json({ item: updated });
+    } catch (err) {
+        console.error("[VITALDESK][CMS] PUT /cms/items/:section/:id error:", err.message);
+        return res.status(500).json({ error: "Failed to update content item." });
+    }
+});
+
+router.patch("/cms/items/:section/:id/toggle", async (req, res) => {
+    try {
+        await ensureCmsInitialized();
+        const section = String(req.params.section || "").trim();
+        const id = String(req.params.id || "").trim();
+        if (!CMS_CONTENT_SECTIONS.has(section) || !id || !/^[a-zA-Z0-9_-]+$/.test(id)) {
+            return res.status(400).json({ error: "Invalid section or item ID." });
+        }
+
+        const ref = getDatabase().ref(`cms/content_items/${section}/${id}`);
+        const snap = await ref.once("value");
+        if (!snap.exists()) return res.status(404).json({ error: "Content item not found." });
+
+        const existing = snap.val() || {};
+        const nextPublished = typeof req.body.published === "boolean" ? req.body.published : existing.published === false;
+        await ref.update({ published: nextPublished, updatedAtIso: new Date().toISOString(), updatedByUid: req.user.uid });
+
+        await writeAdminAuditLog({
+            adminUid: req.user.uid,
+            adminEmail: req.user.email,
+            action: "CMS_ITEM_TOGGLE",
+            collection: `cms/${section}`,
+            recordId: id,
+            summary: `${nextPublished ? "Published" : "Unpublished"} ${section} item "${existing.title || id}"`
+        });
+
+        return res.json({ id, published: nextPublished });
+    } catch (err) {
+        console.error("[VITALDESK][CMS] PATCH /cms/items/:section/:id/toggle error:", err.message);
+        return res.status(500).json({ error: "Failed to toggle publish state." });
+    }
+});
+
+router.delete("/cms/items/:section/:id", async (req, res) => {
+    try {
+        await ensureCmsInitialized();
+        const section = String(req.params.section || "").trim();
+        const id = String(req.params.id || "").trim();
+        if (!CMS_CONTENT_SECTIONS.has(section) || !id || !/^[a-zA-Z0-9_-]+$/.test(id)) {
+            return res.status(400).json({ error: "Invalid section or item ID." });
+        }
+
+        const ref = getDatabase().ref(`cms/content_items/${section}/${id}`);
+        const snap = await ref.once("value");
+        if (!snap.exists()) return res.status(404).json({ error: "Content item not found." });
+
+        const existing = snap.val() || {};
+        await ref.remove();
+
+        await writeAdminAuditLog({
+            adminUid: req.user.uid,
+            adminEmail: req.user.email,
+            action: "CMS_ITEM_DELETE",
+            collection: `cms/${section}`,
+            recordId: id,
+            summary: `Deleted ${section} item "${existing.title || id}"`
+        });
+
+        return res.json({ deleted: true, id });
+    } catch (err) {
+        console.error("[VITALDESK][CMS] DELETE /cms/items/:section/:id error:", err.message);
+        return res.status(500).json({ error: "Failed to delete content item." });
     }
 });
 

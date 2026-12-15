@@ -563,9 +563,16 @@
         <button class="nav-item" data-tab="contact_messages">Messages <span class="badge" id="badge-contact_messages">0</span></button>
         <button class="nav-item" data-tab="payments">Payments <span class="badge" id="badge-payments">0</span></button>
 
+        <div class="nav-section-label">Website CMS</div>
+        <button class="nav-item" data-tab="cms_doctors">Doctors &amp; Schedules <span class="badge" id="badge-cms_doctors">0</span></button>
+        <button class="nav-item" data-tab="cms_medicines">Medicines Catalog <span class="badge" id="badge-cms_medicines">0</span></button>
+        <button class="nav-item" data-tab="cms_services">Hospital Services <span class="badge" id="badge-cms_services">0</span></button>
+        <button class="nav-item" data-tab="cms_content">Website Content <span class="badge" id="badge-cms_content">0</span></button>
+
         <div class="nav-section-label">Security &amp; Monitoring</div>
         <button class="nav-item" data-tab="user_management">User Management <span class="badge" id="badge-user_management">0</span></button>
         <button class="nav-item" data-tab="auth_logs">Authentication Logs <span class="badge" id="badge-auth_logs">0</span></button>
+        <button class="nav-item" data-tab="audit_logs">Admin Activity Logs <span class="badge" id="badge-audit_logs">0</span></button>
     </div>
 
     <div class="sidebar-footer">
@@ -660,14 +667,14 @@ const COLLECTIONS = [
 const TAB_CONFIG = {
     overview: { title: "Live Overview" },
     appointments: {
-        title: "Appointments",
-        statuses: ["Paid", "Confirmed", "Completed", "Cancelled"],
+        title: "Appointment Management",
+        statuses: ["Pending", "Paid", "Approved", "Confirmed", "Rejected", "Completed", "Cancelled"],
         columns: [
             { label: "Patient", get: (v) => v.name || "N/A" },
             { label: "Phone", get: (v) => v.phone || "N/A" },
             { label: "Doctor", get: (v) => v.doctor || "N/A" },
             { label: "Assigned Doctor", editableDoctor: true },
-            { label: "Date", get: (v) => v.createdAt || v.date || "N/A" },
+            { label: "Date & Slot", get: (v) => (v.appointmentDate ? `${v.appointmentDate}${v.appointmentSlot ? " • " + v.appointmentSlot : ""}` : (v.createdAt || v.date || "N/A")) },
             { label: "Status", key: "status", editableStatus: true }
         ]
     },
@@ -740,8 +747,25 @@ const TAB_CONFIG = {
     },
     payments: {
         title: "Payment Management"
+    },
+    cms_doctors: {
+        title: "Doctors & Schedules CMS"
+    },
+    cms_medicines: {
+        title: "Medicines Catalog CMS"
+    },
+    cms_services: {
+        title: "Hospital Services CMS"
+    },
+    cms_content: {
+        title: "Website Content & Pages CMS"
+    },
+    audit_logs: {
+        title: "Admin Activity Audit Logs"
     }
 };
+
+let appointmentStatusFilter = "all";
 
 const store = {
     appointments: [],
@@ -977,6 +1001,8 @@ auth.onAuthStateChanged(async (user) => {
             loadUsers();
             loadAuthLogs();
             loadPayments();
+            if (typeof loadCmsAll === "function") loadCmsAll();
+            if (typeof loadAuditLogs === "function") loadAuditLogs();
         }
     } catch (err) {
         adminVerificationResolved = true;
@@ -1169,6 +1195,8 @@ async function refreshAdminData() {
             loadHospitalCollections(true),
             loadAuthAnalytics(),
             loadPayments(),
+            typeof loadCmsAll === "function" ? loadCmsAll(false) : Promise.resolve(),
+            typeof loadAuditLogs === "function" ? loadAuditLogs() : Promise.resolve(),
             currentTab === "user_management" ? loadUsers() : Promise.resolve(),
             currentTab === "auth_logs" ? loadAuthLogs() : Promise.resolve()
         ]);
@@ -1205,6 +1233,10 @@ function switchTab(tab) {
         loadAuthLogs();
     } else if (tab === "payments") {
         loadPayments();
+    } else if (tab.startsWith("cms_") && typeof loadCmsAll === "function") {
+        loadCmsAll(!cmsState.loaded);
+    } else if (tab === "audit_logs" && typeof loadAuditLogs === "function") {
+        loadAuditLogs();
     } else if (COLLECTIONS.includes(tab)) {
         loadHospitalCollections(false);
     }
@@ -1222,11 +1254,43 @@ function renderCurrentTab() {
         currentTab === "overview" ||
         currentTab === "user_management" ||
         currentTab === "auth_logs" ||
-        currentTab === "payments";
+        currentTab === "payments" ||
+        currentTab === "audit_logs" ||
+        currentTab.startsWith("cms_");
     searchInput.style.display = hideTopSearch ? "none" : "block";
 
     if (currentTab === "overview") {
         bodyEl.innerHTML = renderOverviewHtml();
+        return;
+    }
+
+    if (currentTab === "cms_doctors" && typeof renderCmsDoctorsHtml === "function") {
+        bodyEl.innerHTML = renderCmsDoctorsHtml();
+        bindCmsDoctorsControls();
+        return;
+    }
+
+    if (currentTab === "cms_medicines" && typeof renderCmsMedicinesHtml === "function") {
+        bodyEl.innerHTML = renderCmsMedicinesHtml();
+        bindCmsMedicinesControls();
+        return;
+    }
+
+    if (currentTab === "cms_services" && typeof renderCmsServicesHtml === "function") {
+        bodyEl.innerHTML = renderCmsServicesHtml();
+        bindCmsServicesControls();
+        return;
+    }
+
+    if (currentTab === "cms_content" && typeof renderCmsContentHtml === "function") {
+        bodyEl.innerHTML = renderCmsContentHtml();
+        bindCmsContentControls();
+        return;
+    }
+
+    if (currentTab === "audit_logs" && typeof renderAuditLogsHtml === "function") {
+        bodyEl.innerHTML = renderAuditLogsHtml();
+        bindAuditLogsControls();
         return;
     }
 
@@ -1260,12 +1324,27 @@ function renderCurrentTab() {
     }
 
     const records = store[currentTab].filter((item) => {
+        if (currentTab === "appointments" && appointmentStatusFilter !== "all") {
+            const st = String((item.value && item.value.status) || "Paid");
+            if (st !== appointmentStatusFilter) return false;
+        }
         if (!query) return true;
         return JSON.stringify(item.value).toLowerCase().includes(query);
     });
 
+    const apptToolbarHtml = currentTab === "appointments"
+        ? `<div class="filter-toolbar">
+                <label style="font-size:13px;color:#475569;font-weight:600;">Filter Status:
+                    <select class="filter-control" style="margin-left:8px;" onchange="appointmentStatusFilter = this.value; renderCurrentTab();">
+                        <option value="all" ${appointmentStatusFilter === "all" ? "selected" : ""}>All Statuses</option>
+                        ${cfg.statuses.map((s) => `<option value="${escapeHtml(s)}" ${appointmentStatusFilter === s ? "selected" : ""}>${escapeHtml(s)}</option>`).join("")}
+                    </select>
+                </label>
+           </div>`
+        : "";
+
     if (records.length === 0) {
-        bodyEl.innerHTML = `<div class="table-wrap"><table><tbody><tr><td class="empty-row">No records found in ${escapeHtml(cfg.title)}.</td></tr></tbody></table></div>`;
+        bodyEl.innerHTML = `${apptToolbarHtml}<div class="table-wrap"><table><tbody><tr><td class="empty-row">No records found in ${escapeHtml(cfg.title)}.</td></tr></tbody></table></div>`;
         return;
     }
 
@@ -1299,15 +1378,20 @@ function renderCurrentTab() {
                 })
                 .join("");
 
+            const quickApptBtns = currentTab === "appointments"
+                ? `<button class="btn btn-primary btn-sm" onclick="updateStatus('appointments', '${escapeHtml(item.key)}', 'Approved')">Approve</button>
+                   <button class="btn btn-secondary btn-sm" onclick="updateStatus('appointments', '${escapeHtml(item.key)}', 'Rejected')">Reject</button>`
+                : "";
+
             return `<tr>
                 <td>${idx + 1}</td>
                 ${cells}
-                <td><button class="btn btn-danger btn-sm" onclick="deleteRecord('${currentTab}', '${escapeHtml(item.key)}')">Delete</button></td>
+                <td><div style="display:flex;gap:6px;flex-wrap:wrap;">${quickApptBtns}<button class="btn btn-danger btn-sm" onclick="deleteRecord('${currentTab}', '${escapeHtml(item.key)}')">Delete</button></div></td>
             </tr>`;
         })
         .join("");
 
-    bodyEl.innerHTML = `<div class="table-wrap">
+    bodyEl.innerHTML = `${apptToolbarHtml}<div class="table-wrap">
         <table>
             <thead>
                 <tr>
@@ -1405,11 +1489,58 @@ function renderOverviewHtml() {
             `).join("")
             : "<li>No authentication activities recorded yet</li>";
 
+    const cmsSummaryCards = `
+        <div class="auth-analytics-section" style="margin-top:0;margin-bottom:22px;">
+            <div class="section-heading">
+                <h3>Hospital CMS &amp; Operations Live Statistics</h3>
+                <button class="btn btn-secondary btn-sm" onclick="refreshAdminData()">Refresh Live Stats</button>
+            </div>
+            <div class="auth-kpi-grid">
+                <div class="auth-kpi-card" style="cursor:pointer;" onclick="switchTab('user_management')">
+                    <h4>Total Registered Patients</h4>
+                    <div class="kpi-value">${escapeHtml(a.totalPatients ?? 0)}</div>
+                </div>
+                <div class="auth-kpi-card success-login" style="cursor:pointer;" onclick="switchTab('cms_doctors')">
+                    <h4>Total Doctors</h4>
+                    <div class="kpi-value">${escapeHtml(a.totalDoctors ?? (typeof cmsState !== "undefined" ? cmsState.doctors.length : 0))}</div>
+                </div>
+                <div class="auth-kpi-card active-sess" style="cursor:pointer;" onclick="switchTab('cms_medicines')">
+                    <h4>Total Medicines</h4>
+                    <div class="kpi-value">${escapeHtml(a.totalMedicines ?? (typeof cmsState !== "undefined" ? cmsState.medicines.length : 0))}</div>
+                </div>
+                <div class="auth-kpi-card" style="cursor:pointer;" onclick="switchTab('cms_services')">
+                    <h4>Total Services</h4>
+                    <div class="kpi-value">${escapeHtml(a.totalServices ?? (typeof cmsState !== "undefined" ? cmsState.services.length : 0))}</div>
+                </div>
+                <div class="auth-kpi-card" style="cursor:pointer;border-top-color:#f59e0b;" onclick="switchTab('appointments')">
+                    <h4>Pending Appointments</h4>
+                    <div class="kpi-value">${escapeHtml(a.pendingAppointments ?? 0)}</div>
+                </div>
+                <div class="auth-kpi-card success-login" style="cursor:pointer;" onclick="switchTab('appointments')">
+                    <h4>Approved Appointments</h4>
+                    <div class="kpi-value">${escapeHtml(a.approvedAppointments ?? 0)}</div>
+                </div>
+            </div>
+        </div>`;
+
+    const recentRegList = Array.isArray(a.recentRegistrations) && a.recentRegistrations.length
+        ? a.recentRegistrations.map((u) => `<li><b>${escapeHtml(u.fullName || u.email)}</b> (${escapeHtml(u.role)}) — ${escapeHtml(formatDateTime(u.createdAt))}</li>`).join("")
+        : "<li>No recent user registrations</li>";
+
+    const recentAuditList = Array.isArray(a.recentAuditLogs) && a.recentAuditLogs.length
+        ? a.recentAuditLogs.map((l) => `<li><b>${escapeHtml(l.action)}</b> — ${escapeHtml(l.summary || l.collection)} <small style="color:#64748b;">(${escapeHtml(formatDateTime(l.timestamp))})</small></li>`).join("")
+        : "<li>No admin CMS activities logged yet</li>";
+
     return `${statusBanner}
+    ${cmsSummaryCards}
     <div class="overview-grid">
         <div class="mini-card">
             <h3>Latest Appointments</h3>
             <ul class="mini-list">${apptList}</ul>
+        </div>
+        <div class="mini-card">
+            <h3>Recent Registrations</h3>
+            <ul class="mini-list">${recentRegList}</ul>
         </div>
         <div class="mini-card">
             <h3>Latest Medicine Orders</h3>
@@ -1422,6 +1553,10 @@ function renderOverviewHtml() {
         <div class="mini-card">
             <h3>Emergency Ambulance Alerts</h3>
             <ul class="mini-list">${emergencyList}</ul>
+        </div>
+        <div class="mini-card">
+            <h3>Recent Admin Activities</h3>
+            <ul class="mini-list">${recentAuditList}</ul>
         </div>
         <div class="mini-card">
             <h3>Recent Contact Messages</h3>
@@ -2411,6 +2546,34 @@ async function exportCurrentTabCsv() {
         return;
     }
 
+    if (currentTab === "cms_doctors" && typeof cmsState !== "undefined") {
+        const keys = ["id", "name", "specialization", "qualification", "experience", "consultationFee", "availableDays", "timing", "availability", "active"];
+        const lines = [keys.join(","), ...cmsState.doctors.map((d) => keys.map((k) => `"${String(d[k] ?? "").replace(/"/g, '""')}"`).join(","))];
+        downloadCsv("vitaldesk-doctors-cms.csv", lines.join("\n"));
+        return;
+    }
+
+    if (currentTab === "cms_medicines" && typeof cmsState !== "undefined") {
+        const keys = ["id", "name", "category", "price", "requiresPrescription", "availability", "active", "description"];
+        const lines = [keys.join(","), ...cmsState.medicines.map((m) => keys.map((k) => `"${String(m[k] ?? "").replace(/"/g, '""')}"`).join(","))];
+        downloadCsv("vitaldesk-medicines-cms.csv", lines.join("\n"));
+        return;
+    }
+
+    if (currentTab === "cms_services" && typeof cmsState !== "undefined") {
+        const keys = ["id", "name", "category", "feeLabel", "actionLink", "active", "description"];
+        const lines = [keys.join(","), ...cmsState.services.map((s) => keys.map((k) => `"${String(s[k] ?? "").replace(/"/g, '""')}"`).join(","))];
+        downloadCsv("vitaldesk-services-cms.csv", lines.join("\n"));
+        return;
+    }
+
+    if (currentTab === "audit_logs" && typeof auditLogsState !== "undefined") {
+        const keys = ["timestamp", "adminEmail", "adminUid", "action", "collection", "recordId", "summary"];
+        const lines = [keys.join(","), ...auditLogsState.logs.map((l) => keys.map((k) => `"${String(l[k] ?? "").replace(/"/g, '""')}"`).join(","))];
+        downloadCsv("vitaldesk-admin-audit-logs.csv", lines.join("\n"));
+        return;
+    }
+
     const target = currentTab === "overview" ? "appointments" : currentTab;
     const records = store[target] || [];
     if (records.length === 0) {
@@ -2459,6 +2622,7 @@ async function logoutAdmin() {
     }
 }
 </script>
+<script src="admin-cms.js"></script>
 
 </body>
 </html>

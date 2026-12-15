@@ -45,8 +45,9 @@ app.use(
     webhookRoutes
 );
 
-// Allow larger payloads strictly for base64 prescription file uploads; keep 64kb elsewhere
+// Allow larger payloads strictly for base64 prescription uploads and CMS image management; keep 64kb elsewhere
 app.use("/api/patient/prescriptions", express.json({ limit: "8mb" }));
+app.use("/api/admin/cms", express.json({ limit: "6mb" }));
 app.use(express.json({ limit: "64kb" }));
 
 const apiLimiter = rateLimit({

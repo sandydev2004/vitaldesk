@@ -122,13 +122,27 @@
         <textarea name="message" rows="5" placeholder="Your Message" required></textarea>
         <button type="submit">Send Message</button>
     </form>
-    <div class="contact-info">
-        <p>📍 123, AJ Street, Hyderabad</p>
-        <p>📞 +91 9876543210</p>
-        <p>✉ support@doctery.com</p>
+    <div class="contact-info" id="cms-contact-info">
+        <p id="ci-address">📍 123, AJ Street, Hyderabad</p>
+        <p id="ci-phone">📞 +91 9876543210</p>
+        <p id="ci-email">✉ support@doctery.com</p>
+        <p id="ci-hours" style="font-size:12px;opacity:0.9;">🕒 OPD: Mon–Sat 8:00 AM – 8:00 PM | Emergency: 24/7</p>
     </div>
 </div>
 <script>
+    (async function hydrateContactInfo() {
+        try {
+            const res = await fetch('/api/public/cms/content', { cache: 'no-store' });
+            if (!res.ok) return;
+            const data = await res.json();
+            const c = data && data.siteContent && data.siteContent.contact;
+            if (!c) return;
+            if (c.address) document.getElementById('ci-address').textContent = '📍 ' + c.address;
+            if (c.phone) document.getElementById('ci-phone').textContent = '📞 ' + c.phone + (c.emergencyPhone ? ' (Emergency: ' + c.emergencyPhone + ')' : '');
+            if (c.email) document.getElementById('ci-email').textContent = '✉ ' + c.email;
+            if (c.workingHours) document.getElementById('ci-hours').textContent = '🕒 ' + c.workingHours;
+        } catch (_) {}
+    })();
     // Submit Contact message via validated, rate-limited backend API (no public RTDB writes)
     const contactForm = document.querySelector('form');
 

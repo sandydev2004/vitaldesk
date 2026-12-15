@@ -127,7 +127,8 @@ function renderSummary(cfg) {
         const total = qty * unit;
         infoEl.innerHTML = `Medicine: <b>${escapeHtml(med)}</b> × ${escapeHtml(qty)}<br>Verified Total: <b>₹${escapeHtml(total)}</b>`;
     } else if (booking) {
-        infoEl.innerHTML = `Appointment with <b>${escapeHtml(booking.doctor || "Doctor")}</b><br>Consultation Fee: <b>₹${escapeHtml(fees.appointment)}</b>`;
+        const apptFee = Number(booking.amount) > 0 ? Number(booking.amount) : fees.appointment;
+        infoEl.innerHTML = `Appointment with <b>${escapeHtml(booking.doctor || "Doctor")}</b>${booking.appointmentDate ? "<br>Schedule: <b>" + escapeHtml(booking.appointmentDate + (booking.appointmentSlot ? " • " + booking.appointmentSlot : "")) + "</b>" : ""}<br>Consultation Fee: <b>₹${escapeHtml(apptFee)}</b>`;
     }
 }
 

@@ -73,10 +73,15 @@ button:hover{
 <input type="text" id="phone" placeholder="Phone Number" required>
 
 <select id="doctor" required>
-<option value="">Select Doctor</option>
-<option>Dr. John</option>
-<option>Dr. Smith</option>
+<option value="">Loading doctors...</option>
 </select>
+
+<input type="date" id="appointmentDate" title="Preferred Appointment Date">
+<select id="appointmentSlot">
+<option value="">Select Available Time Slot (Optional)</option>
+</select>
+
+<div id="feePreview" style="margin:8px 0 12px;font-size:14px;color:#1e3a8a;font-weight:bold;text-align:center;">Consultation Fee: ₹500</div>
 
 <button type="submit">Proceed to Payment</button>
 </form>
@@ -85,41 +90,94 @@ button:hover{
 <script>
 let currentUser = null;
 const doctorSelect = document.getElementById("doctor");
+const slotSelect = document.getElementById("appointmentSlot");
+const dateInput = document.getElementById("appointmentDate");
+const feePreview = document.getElementById("feePreview");
+
+if (dateInput) {
+ const todayStr = new Date().toISOString().split("T")[0];
+ dateInput.min = todayStr;
+ dateInput.value = todayStr;
+}
+
 const searchParams = new URLSearchParams(window.location.search);
 const preselectedDoctor = (searchParams.get("doctor") || "").trim();
+const preselectedDoctorId = (searchParams.get("doctorId") || "").trim();
 const preselectedDoctorUid = (searchParams.get("doctorUid") || "").trim();
+const cmsDoctorsByValue = {};
+
+function updateDoctorDetails() {
+ const sel = doctorSelect.value;
+ const meta = cmsDoctorsByValue[sel] || null;
+ const fee = (meta && meta.consultationFee) || Number(searchParams.get("fee")) || 500;
+ feePreview.textContent = `Consultation Fee: ₹${fee}${meta && meta.timing ? " • " + meta.availableDays + " (" + meta.timing + ")" : ""}`;
+
+ slotSelect.innerHTML = `<option value="">Select Available Time Slot (Optional)</option>`;
+ const slots = (meta && Array.isArray(meta.slots) && meta.slots.length) ? meta.slots : ["10:00 AM", "11:30 AM", "02:00 PM", "04:00 PM"];
+ slots.forEach((s) => {
+  const opt = document.createElement("option");
+  opt.value = s;
+  opt.textContent = s;
+  slotSelect.appendChild(opt);
+ });
+}
+
+doctorSelect.addEventListener("change", updateDoctorDetails);
 
 function applyPreselectedDoctor() {
- if (!preselectedDoctor && !preselectedDoctorUid) return;
+ if (!preselectedDoctor && !preselectedDoctorUid && !preselectedDoctorId) {
+  updateDoctorDetails();
+  return;
+ }
  const options = Array.from(doctorSelect.options);
  let match = null;
- if (preselectedDoctorUid) {
+ if (preselectedDoctorId) {
+  match = options.find((opt) => opt.dataset && opt.dataset.doctorId === preselectedDoctorId);
+ }
+ if (!match && preselectedDoctorUid) {
   match = options.find((opt) => opt.dataset && opt.dataset.doctorUid === preselectedDoctorUid);
  }
  if (!match && preselectedDoctor) {
   const normalized = preselectedDoctor.toLowerCase();
-  match = options.find((opt) => opt.value.toLowerCase() === normalized || opt.textContent.toLowerCase() === normalized);
+  match = options.find((opt) => opt.value.toLowerCase() === normalized || opt.textContent.toLowerCase().includes(normalized));
  }
  if (match) {
   doctorSelect.value = match.value;
+  updateDoctorDetails();
   return;
  }
  if (preselectedDoctor) {
   const opt = document.createElement("option");
   opt.value = preselectedDoctor;
   opt.textContent = preselectedDoctor;
+  if (preselectedDoctorId) opt.dataset.doctorId = preselectedDoctorId;
   if (preselectedDoctorUid) opt.dataset.doctorUid = preselectedDoctorUid;
   doctorSelect.appendChild(opt);
   doctorSelect.value = preselectedDoctor;
  }
+ updateDoctorDetails();
 }
 
-applyPreselectedDoctor();
+async function loadDoctorsForBooking(user) {
+ doctorSelect.innerHTML = `<option value="">Select Doctor</option>`;
+ try {
+  const res = await fetch("/api/public/cms/doctors", { cache: "no-store" });
+  if (res.ok) {
+   const data = await res.json();
+   (data.doctors || []).forEach((d) => {
+    if (d.availability === "Unavailable") return;
+    cmsDoctorsByValue[d.name] = d;
+    const opt = document.createElement("option");
+    opt.value = d.name;
+    opt.textContent = `${d.name} — ${d.specialization || "Specialist"} (₹${d.consultationFee || 500})`;
+    if (d.id) opt.dataset.doctorId = d.id;
+    if (d.doctorUid) opt.dataset.doctorUid = d.doctorUid;
+    doctorSelect.appendChild(opt);
+   });
+  }
+ } catch (_) {}
 
-window.VITALDESK_AUTH.guardPage({
- loginUrl: "login.html",
- onAuthenticated: async (user) => {
-  currentUser = user;
+ if (user) {
   try {
    const token = await user.getIdToken();
    const res = await fetch("/api/auth/doctors", {
@@ -128,15 +186,25 @@ window.VITALDESK_AUTH.guardPage({
    if (res.ok) {
     const data = await res.json();
     (data.doctors || []).forEach((d) => {
+     const exists = Array.from(doctorSelect.options).some((o) => (o.dataset && o.dataset.doctorUid === d.uid) || o.value.toLowerCase() === String(d.fullName || "").toLowerCase());
+     if (exists) return;
      const opt = document.createElement("option");
      opt.value = d.fullName;
      opt.textContent = d.fullName;
      opt.dataset.doctorUid = d.uid;
      doctorSelect.appendChild(opt);
     });
-    applyPreselectedDoctor();
    }
   } catch (_) {}
+ }
+ applyPreselectedDoctor();
+}
+
+window.VITALDESK_AUTH.guardPage({
+ loginUrl: "login.html",
+ onAuthenticated: async (user) => {
+  currentUser = user;
+  await loadDoctorsForBooking(user);
  }
 });
 
@@ -149,17 +217,24 @@ document.getElementById("form").addEventListener("submit", function(e){
 
  const selectedOpt = doctorSelect.options[doctorSelect.selectedIndex];
  const doctorUid = selectedOpt && selectedOpt.dataset ? (selectedOpt.dataset.doctorUid || null) : null;
+ const doctorId = selectedOpt && selectedOpt.dataset ? (selectedOpt.dataset.doctorId || null) : null;
+ const meta = cmsDoctorsByValue[doctorSelect.value] || null;
 
  const data = {
   uid: currentUser.uid,
   name: document.getElementById("name").value.trim(),
   phone: document.getElementById("phone").value.trim(),
   doctor: doctorSelect.value,
+  doctorId: doctorId,
   doctorUid: doctorUid,
+  appointmentDate: dateInput ? dateInput.value : "",
+  appointmentSlot: slotSelect ? slotSelect.value : "",
+  amount: (meta && meta.consultationFee) || 500,
   createdAt: new Date().toLocaleString(),
   status: "Paid"
  };
 
+ sessionStorage.removeItem("pendingBooking");
  sessionStorage.setItem("booking", JSON.stringify(data));
  window.location.href = "payment.html";
 });

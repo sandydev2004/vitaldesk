@@ -1,8 +1,9 @@
 const express = require("express");
 const { rateLimit } = require("express-rate-limit");
-const { getDatabase, getSuperAdminUid } = require("../firebaseAdmin");
+const { getDatabase, getStorage, getSuperAdminUid } = require("../firebaseAdmin");
 const { requireAdminSdkReady } = require("../middleware/auth");
 const { sendNotification } = require("../utils/notifications");
+const { readCmsSnapshot } = require("../utils/cmsStore");
 
 const router = express.Router();
 
@@ -30,6 +31,93 @@ function sanitizeText(value, maxLen) {
         .trim()
         .slice(0, maxLen);
 }
+
+/**
+ * GET /api/public/cms/bootstrap
+ * Public read-only endpoint returning all active/published dynamic CMS website content.
+ */
+router.get("/cms/bootstrap", requireAdminSdkReady, async (req, res) => {
+    try {
+        res.setHeader("Cache-Control", "no-store");
+        const cms = await readCmsSnapshot({ includeInactive: false });
+        return res.json(cms);
+    } catch (err) {
+        console.error("[VITALDESK][CMS] /api/public/cms/bootstrap error:", err.message);
+        return res.status(500).json({ error: "Failed to load hospital website content." });
+    }
+});
+
+router.get("/cms/doctors", requireAdminSdkReady, async (req, res) => {
+    try {
+        res.setHeader("Cache-Control", "no-store");
+        const cms = await readCmsSnapshot({ includeInactive: false });
+        return res.json({ doctors: cms.doctors });
+    } catch (err) {
+        console.error("[VITALDESK][CMS] /api/public/cms/doctors error:", err.message);
+        return res.status(500).json({ error: "Failed to load doctors." });
+    }
+});
+
+router.get("/cms/medicines", requireAdminSdkReady, async (req, res) => {
+    try {
+        res.setHeader("Cache-Control", "no-store");
+        const cms = await readCmsSnapshot({ includeInactive: false });
+        return res.json({ medicines: cms.medicines });
+    } catch (err) {
+        console.error("[VITALDESK][CMS] /api/public/cms/medicines error:", err.message);
+        return res.status(500).json({ error: "Failed to load medicines." });
+    }
+});
+
+router.get("/cms/services", requireAdminSdkReady, async (req, res) => {
+    try {
+        res.setHeader("Cache-Control", "no-store");
+        const cms = await readCmsSnapshot({ includeInactive: false });
+        return res.json({ services: cms.services });
+    } catch (err) {
+        console.error("[VITALDESK][CMS] /api/public/cms/services error:", err.message);
+        return res.status(500).json({ error: "Failed to load services." });
+    }
+});
+
+router.get("/cms/content", requireAdminSdkReady, async (req, res) => {
+    try {
+        res.setHeader("Cache-Control", "no-store");
+        const cms = await readCmsSnapshot({ includeInactive: false });
+        return res.json({ siteContent: cms.siteContent, contentItems: cms.contentItems });
+    } catch (err) {
+        console.error("[VITALDESK][CMS] /api/public/cms/content error:", err.message);
+        return res.status(500).json({ error: "Failed to load website content." });
+    }
+});
+
+/**
+ * GET /api/public/cms/media/:folder/:filename
+ * Streams public CMS images (doctor photos, medicine photos, services, gallery) stored in Firebase Storage.
+ */
+router.get("/cms/media/:folder/:filename", requireAdminSdkReady, async (req, res) => {
+    try {
+        const folder = String(req.params.folder || "").trim();
+        const filename = String(req.params.filename || "").trim();
+        if (!/^(doctors|medicines|services|gallery|general)$/.test(folder) || !/^[a-zA-Z0-9._-]+$/.test(filename)) {
+            return res.status(400).json({ error: "Invalid media path." });
+        }
+        const storagePath = `cms/${folder}/${filename}`;
+        const file = getStorage().bucket().file(storagePath);
+        const [exists] = await file.exists();
+        if (!exists) {
+            return res.status(404).json({ error: "Media file not found." });
+        }
+        const [meta] = await file.getMetadata().catch(() => [{}]);
+        const [buffer] = await file.download();
+        res.setHeader("Content-Type", (meta && meta.contentType) || "image/jpeg");
+        res.setHeader("Cache-Control", "public, max-age=300");
+        return res.send(buffer);
+    } catch (err) {
+        console.error("[VITALDESK][CMS] /api/public/cms/media error:", err.message);
+        return res.status(500).json({ error: "Failed to load media file." });
+    }
+});
 
 /**
  * POST /api/public/ambulance

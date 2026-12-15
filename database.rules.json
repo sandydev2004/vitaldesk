@@ -68,6 +68,11 @@
     "payment_intents": {
       ".read": "auth != null && auth.token.superAdmin === true",
       ".write": "auth != null && auth.token.superAdmin === true"
+    },
+
+    "cms": {
+      ".read": true,
+      ".write": "auth != null && auth.token.superAdmin === true"
     }
   }
 }
