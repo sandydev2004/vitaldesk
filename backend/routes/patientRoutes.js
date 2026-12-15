@@ -1,7 +1,15 @@
 const express = require("express");
 const { getAuth, getDatabase, getStorage, ServerValue, normalizeRole } = require("../firebaseAdmin");
 const { verifyFirebaseToken } = require("../middleware/auth");
-const { APPOINTMENT_FEE_INR, LAB_BOOKING_FEE_INR, MEDICINE_CATALOG, getMedicinePrice } = require("../utils/pricing");
+const {
+    APPOINTMENT_FEE_INR,
+    LAB_BOOKING_FEE_INR,
+    MEDICINE_CATALOG,
+    getMedicinePrice,
+    resolveMedicineEntry,
+    getLiveMedicineCatalogMap,
+    resolveDoctorConsultationFee
+} = require("../utils/pricing");
 const { sendNotification } = require("../utils/notifications");
 const {
     sanitizeText,
@@ -52,17 +60,44 @@ async function buildValidatedOrderPayload(flowType, input, uid) {
             return { error: "Please provide a valid delivery address (at least 5 characters)." };
         }
 
-        const unitPrice = getMedicinePrice(medicine);
+        const entry = await resolveMedicineEntry(medicine);
+        if (!entry.active || entry.availability === "Out of Stock") {
+            return { error: `${entry.name} is currently out of stock or unavailable.` };
+        }
+
+        const prescriptionKey = sanitizeText(input.prescriptionKey, 128);
+        let verifiedPrescriptionKey = null;
+        if (prescriptionKey) {
+            if (!/^[a-zA-Z0-9_-]+$/.test(prescriptionKey)) {
+                return { error: "Invalid prescription reference." };
+            }
+            const rxSnap = await getDatabase().ref(`uploaded_prescriptions/${prescriptionKey}`).once("value");
+            if (!rxSnap.exists() || (rxSnap.val() || {}).uid !== uid) {
+                return { error: "Selected prescription record was not found for your account." };
+            }
+            verifiedPrescriptionKey = prescriptionKey;
+        }
+
+        if (entry.requiresPrescription && !verifiedPrescriptionKey) {
+            return {
+                error: `${entry.name} is a prescription medicine. Please select an uploaded doctor prescription before ordering.`
+            };
+        }
+
+        const unitPrice = entry.price;
         const totalBill = quantity * unitPrice;
         const orderId = sanitizeText(input.id, 32) || ("ORD" + Math.floor(100000 + Math.random() * 900000));
 
         return {
             amountInr: totalBill,
-            summary: `Medicine: ${medicine} x ${quantity}`,
+            summary: `Medicine: ${entry.name} x ${quantity}`,
             record: {
                 uid,
                 id: orderId,
-                medicine,
+                medicine: entry.name,
+                category: entry.category,
+                requiresPrescription: Boolean(entry.requiresPrescription),
+                prescriptionKey: verifiedPrescriptionKey,
                 quantity,
                 unit_price: unitPrice,
                 address,
@@ -123,10 +158,20 @@ async function buildValidatedOrderPayload(flowType, input, uid) {
             return { error: "Please select a doctor." };
         }
 
+        const doctorId = sanitizeText(input.doctorId, 128);
+        const appointmentDate = sanitizeText(input.appointmentDate, 40);
+        const appointmentSlot = sanitizeText(input.appointmentSlot, 60);
+
         let verifiedDoctorUid = null;
-        if (requestedDoctorUid) {
+        const docLookup = await resolveDoctorConsultationFee({
+            doctorId,
+            doctorUid: requestedDoctorUid,
+            doctorName: doctor
+        });
+        const lookupUid = requestedDoctorUid || (docLookup.doctorProfile && docLookup.doctorProfile.doctorUid) || "";
+        if (lookupUid) {
             try {
-                const docUser = await getAuth().getUser(requestedDoctorUid);
+                const docUser = await getAuth().getUser(lookupUid);
                 const docRole = normalizeRole(docUser.customClaims && docUser.customClaims.role);
                 if (docRole === "doctor" && !docUser.disabled) {
                     verifiedDoctorUid = docUser.uid;
@@ -136,16 +181,20 @@ async function buildValidatedOrderPayload(flowType, input, uid) {
             }
         }
 
+        const feeInr = docLookup.feeInr || APPOINTMENT_FEE_INR;
         return {
-            amountInr: APPOINTMENT_FEE_INR,
+            amountInr: feeInr,
             summary: `Consultation: ${doctor}`,
             record: {
                 uid,
                 name,
                 phone,
                 doctor,
+                doctorId: (docLookup.doctorProfile && docLookup.doctorProfile.id) || doctorId || null,
                 doctorUid: verifiedDoctorUid,
-                amount: APPOINTMENT_FEE_INR,
+                appointmentDate: appointmentDate || null,
+                appointmentSlot: appointmentSlot || null,
+                amount: feeInr,
                 createdAt: new Date().toLocaleString(),
                 status: "Paid",
                 createdAtIso: new Date().toISOString()
@@ -160,8 +209,9 @@ async function buildValidatedOrderPayload(flowType, input, uid) {
  * GET /api/patient/payment/config
  * Returns public Razorpay mode/keyId (never secrets) and server-authoritative pricing catalog.
  */
-router.get("/payment/config", (req, res) => {
+router.get("/payment/config", async (req, res) => {
     const rzp = getRazorpayCredentials();
+    const liveMedicines = await getLiveMedicineCatalogMap();
     return res.json({
         configured: rzp.configured,
         mode: rzp.mode,
@@ -171,7 +221,7 @@ router.get("/payment/config", (req, res) => {
             appointment: APPOINTMENT_FEE_INR,
             lab: LAB_BOOKING_FEE_INR
         },
-        medicinePrices: MEDICINE_CATALOG
+        medicinePrices: liveMedicines
     });
 });
 

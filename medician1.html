@@ -68,6 +68,14 @@
             <textarea id="address" required minlength="5" placeholder="Enter your full delivery address"></textarea>
         </div>
 
+        <div class="form-group" id="rx-verify-box" style="display:none;background:rgba(255,255,255,0.16);padding:12px;border-radius:8px;border:1px solid rgba(255,235,59,0.5);">
+            <label style="color:#ffeb3b;">Doctor Prescription Required (Rx Verification)</label>
+            <select id="prescriptionKey" style="width:100%;padding:10px;border-radius:5px;border:none;margin-top:6px;">
+                <option value="">Loading your uploaded prescriptions...</option>
+            </select>
+            <p style="font-size:12px;margin-top:8px;">Need to upload a new prescription? <a href="prep.html" style="color:#ffeb3b;font-weight:bold;">Upload Prescription Here →</a></p>
+        </div>
+
         <button type="submit" id="submitBtn">Proceed to Payment</button>
     </form>
 </div>
@@ -92,6 +100,7 @@
 
     let currentUser = null;
     let unitPrice = FALLBACK_PRICES[medicine] || 50;
+    let requiresRx = false;
 
     function refreshBillPreview() {
         const qty = Math.max(1, parseInt(document.getElementById("quantity").value, 10) || 1);
@@ -108,15 +117,43 @@
             currentUser = user;
             try {
                 const token = await user.getIdToken();
-                const res = await fetch("/api/patient/payment/config", {
-                    headers: { "Authorization": "Bearer " + token }
-                });
-                if (res.ok) {
-                    const cfg = await res.json();
+                const [cfgRes, rxRes] = await Promise.all([
+                    fetch("/api/patient/payment/config", { headers: { "Authorization": "Bearer " + token } }),
+                    fetch("/api/patient/prescriptions", { headers: { "Authorization": "Bearer " + token } })
+                ]);
+
+                if (cfgRes.ok) {
+                    const cfg = await cfgRes.json();
                     const prices = cfg.medicinePrices || {};
-                    if (prices[medicine] && Number.isFinite(prices[medicine].price)) {
-                        unitPrice = prices[medicine].price;
+                    const entry = prices[medicine];
+                    if (entry) {
+                        if (Number.isFinite(entry.price)) unitPrice = entry.price;
+                        requiresRx = Boolean(entry.requiresPrescription);
                         refreshBillPreview();
+                        if (entry.availability === "Out of Stock") {
+                            const btn = document.getElementById("submitBtn");
+                            btn.disabled = true;
+                            btn.innerText = "Currently Out of Stock";
+                        }
+                    }
+                }
+
+                if (requiresRx) {
+                    const rxBox = document.getElementById("rx-verify-box");
+                    const rxSelect = document.getElementById("prescriptionKey");
+                    rxBox.style.display = "block";
+                    const rxData = rxRes.ok ? await rxRes.json().catch(() => ({})) : {};
+                    const items = Array.isArray(rxData.prescriptions) ? rxData.prescriptions : [];
+                    if (!items.length) {
+                        rxSelect.innerHTML = `<option value="">No uploaded prescriptions found — upload first</option>`;
+                    } else {
+                        rxSelect.innerHTML = `<option value="">-- Select Verified Prescription --</option>` +
+                            items.map((p) => {
+                                const opt = document.createElement("option");
+                                opt.value = p.key;
+                                opt.textContent = `${p.patient_file_name || "Prescription"} (${p.status || "Uploaded"})`;
+                                return opt.outerHTML;
+                            }).join("");
                     }
                 }
             } catch (_) {}
@@ -137,6 +174,13 @@
             return;
         }
 
+        const rxSelect = document.getElementById("prescriptionKey");
+        const prescriptionKey = rxSelect ? rxSelect.value.trim() : "";
+        if (requiresRx && !prescriptionKey) {
+            alert("This medicine requires a valid doctor prescription. Please upload or select one first.");
+            return;
+        }
+
         const submitBtn = document.getElementById("submitBtn");
         submitBtn.innerText = "Redirecting to Payment...";
         submitBtn.disabled = true;
@@ -150,6 +194,7 @@
             medicine: medicine,
             quantity: quantity,
             address: address,
+            prescriptionKey: prescriptionKey || undefined,
             total_bill: totalAmount
         };
 
@@ -160,6 +205,7 @@
             data: orderData
         };
 
+        sessionStorage.removeItem("booking");
         sessionStorage.setItem('pendingBooking', JSON.stringify(paymentWrapper));
         window.location.href = "payment.html";
     });

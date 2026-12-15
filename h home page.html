@@ -82,6 +82,109 @@
             font-family: 'Great Vibes', cursive;
             font-size: 50px;
         }
+        .cms-portal-sections {
+            position: relative;
+            z-index: 2;
+            max-width: 1180px;
+            margin: 10px auto 40px;
+            padding: 0 20px;
+            display: grid;
+            gap: 24px;
+        }
+        .cms-block {
+            background: rgba(255, 255, 255, 0.94);
+            color: #0f172a;
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22);
+        }
+        .cms-block h2 {
+            color: #1a3d63;
+            font-size: 22px;
+            margin-bottom: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .cms-cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+            gap: 16px;
+        }
+        .cms-card {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .cms-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 20px rgba(2, 132, 199, 0.14);
+        }
+        .cms-card img {
+            width: 100%;
+            height: 140px;
+            object-fit: cover;
+            background: #e2e8f0;
+        }
+        .cms-card-body {
+            padding: 14px;
+            flex: 1;
+        }
+        .cms-card-body h3 {
+            font-size: 16px;
+            color: #0f172a;
+            margin-bottom: 6px;
+        }
+        .cms-card-body p {
+            font-size: 13px;
+            color: #475569;
+            line-height: 1.45;
+        }
+        .cms-card-foot {
+            padding: 0 14px 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+        .cms-pill {
+            font-size: 11px;
+            font-weight: 700;
+            color: #0369a1;
+            background: #e0f2fe;
+            padding: 4px 8px;
+            border-radius: 999px;
+        }
+        .cms-link-btn {
+            background: linear-gradient(45deg, #0066ff, #00c6ff);
+            color: #fff;
+            text-decoration: none;
+            font-size: 12px;
+            font-weight: 700;
+            padding: 7px 12px;
+            border-radius: 8px;
+        }
+        .cms-two-col {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 18px;
+        }
+        .cms-info-item {
+            background: #f8fafc;
+            border-left: 4px solid #0284c7;
+            padding: 12px 14px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+        }
+        .cms-info-item h4 { font-size: 14px; color: #0f172a; margin-bottom: 4px; }
+        .cms-info-item p { font-size: 13px; color: #475569; line-height: 1.45; }
     </style>
 </head>
 
@@ -160,17 +263,20 @@
     </div>
 
     <div class="hero-content">
+        <div id="cms-announcement-bar" class="hero-news" style="display:none;"></div>
         <h2 id="welcome-msg" class="welcome-headline">Welcome, <span id="welcome-name">User</span></h2>
         
-        <h1>VITALDESK</h1>
-        <p>The hospital you trust to care for those you love.</p>
+        <h1 id="cms-hero-title">VITALDESK</h1>
+        <p id="cms-hero-subtitle">The hospital you trust to care for those you love.</p>
 
         <div class="cta-buttons">
-            <a href="book.html"><button class="book-now">Book Now</button></a>
-            <a href="medician.html"><button class="order-medicine">Order Medicine</button></a>
+            <a href="book.html"><button class="book-now" id="cms-cta-book">Book Now</button></a>
+            <a href="medician.html"><button class="order-medicine" id="cms-cta-med">Order Medicine</button></a>
         </div>
     </div>
 </div>
+
+<div id="cms-dynamic-sections" class="cms-portal-sections"></div>
 
 <script src="firebase-config.js"></script>
 <script type="module">
@@ -282,7 +388,7 @@
         { name: "Call Ambulance", link: "abmbulce.html" }
     ];
 
-    searchInput.addEventListener('input', () => {
+    if (searchInput) searchInput.addEventListener('input', () => {
         const query = searchInput.value.toLowerCase();
         searchResults.innerHTML = '';
         if(query === '') { searchResults.style.display = 'none'; return; }
@@ -294,10 +400,188 @@
         });
         searchResults.style.display = filtered.length ? 'block' : 'none';
     });
+
+    function escHome(str) {
+        return String(str ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    }
+
+    (async function loadDynamicHomeCms() {
+        const mount = document.getElementById("cms-dynamic-sections");
+        try {
+            const res = await fetch("/api/public/cms/bootstrap", { cache: "no-store" });
+            if (!res.ok) return;
+            const cms = await res.json();
+            const sc = cms.siteContent || {};
+            const hero = sc.heroBanner || {};
+            const about = sc.about || {};
+            const contact = sc.contact || {};
+            const items = cms.contentItems || {};
+
+            if (hero.title) document.getElementById("cms-hero-title").textContent = hero.title;
+            if (hero.subtitle) document.getElementById("cms-hero-subtitle").textContent = hero.subtitle;
+            const annBar = document.getElementById("cms-announcement-bar");
+            if (annBar && hero.announcementActive && hero.announcementBanner) {
+                annBar.textContent = "📢 " + hero.announcementBanner;
+                annBar.style.display = "block";
+            }
+            if (contact.hospitalName && contact.phone) {
+                document.getElementById("cms-footer-text").textContent =
+                    `© 2026 ${contact.hospitalName} • ${contact.address || ""} • ${contact.phone} • ${contact.workingHours || ""}`;
+            }
+
+            const sectionsHtml = [];
+
+            if (Array.isArray(cms.services) && cms.services.length) {
+                sectionsHtml.push(`
+                    <section class="cms-block">
+                        <h2>Hospital Services <a href="book1.html" class="cms-link-btn">Book Service</a></h2>
+                        <div class="cms-cards-grid">
+                            ${cms.services.map((s) => `
+                                <div class="cms-card">
+                                    <div>
+                                        <img src="${escHome(s.imageUrl)}" alt="${escHome(s.name)}" onerror="this.style.display='none'">
+                                        <div class="cms-card-body">
+                                            <h3>${escHome(s.name)}</h3>
+                                            <p>${escHome(s.description)}</p>
+                                        </div>
+                                    </div>
+                                    <div class="cms-card-foot">
+                                        <span class="cms-pill">${escHome(s.feeLabel || s.category || "Available")}</span>
+                                        <a class="cms-link-btn" href="${escHome(s.actionLink || "book1.html")}">${escHome(s.actionLabel || "Open")}</a>
+                                    </div>
+                                </div>
+                            `).join("")}
+                        </div>
+                    </section>
+                `);
+            }
+
+            if (Array.isArray(cms.doctors) && cms.doctors.length) {
+                sectionsHtml.push(`
+                    <section class="cms-block">
+                        <h2>Expert Doctors <a href="book.html" class="cms-link-btn">View All Doctors &amp; Schedules</a></h2>
+                        <div class="cms-cards-grid">
+                            ${cms.doctors.slice(0, 4).map((d) => `
+                                <div class="cms-card">
+                                    <div>
+                                        <img src="${escHome(d.profileImage)}" alt="${escHome(d.name)}" onerror="this.src='https://cdn-icons-png.flaticon.com/512/3774/3774299.png'">
+                                        <div class="cms-card-body">
+                                            <h3>${escHome(d.name)}</h3>
+                                            <p><b>${escHome(d.specialization)}</b> • ${escHome(d.qualification || "")}</p>
+                                            <p>${escHome(d.availableDays || "Mon–Fri")} (${escHome(d.timing || "")})</p>
+                                        </div>
+                                    </div>
+                                    <div class="cms-card-foot">
+                                        <span class="cms-pill">₹${escHome(d.consultationFee || 500)}</span>
+                                        <a class="cms-link-btn" href="book1.html?doctor=${encodeURIComponent(d.name)}&doctorId=${encodeURIComponent(d.id || "")}">Book</a>
+                                    </div>
+                                </div>
+                            `).join("")}
+                        </div>
+                    </section>
+                `);
+            }
+
+            const notices = Array.isArray(items.notices) ? items.notices : [];
+            const facilities = Array.isArray(items.facilities) ? items.facilities : [];
+            if ((about.active !== false && about.description) || notices.length || facilities.length) {
+                sectionsHtml.push(`
+                    <section class="cms-block">
+                        <div class="cms-two-col">
+                            <div>
+                                <h2>${escHome(about.heading || "About VITALDESK Hospital")}</h2>
+                                <p style="font-size:14px;color:#334155;line-height:1.6;margin-bottom:10px;">${escHome(about.description || "")}</p>
+                                ${about.mission ? `<p style="font-size:13px;color:#0369a1;font-weight:600;margin-bottom:14px;">${escHome(about.mission)}</p>` : ""}
+                                ${facilities.map((f) => `
+                                    <div class="cms-info-item">
+                                        <h4>${escHome(f.title)} ${f.subtitle ? `<span class="cms-pill">${escHome(f.subtitle)}</span>` : ""}</h4>
+                                        <p>${escHome(f.body)}</p>
+                                    </div>
+                                `).join("")}
+                            </div>
+                            <div>
+                                <h2>Notice Board &amp; Health Alerts</h2>
+                                ${notices.length
+                                    ? notices.map((n) => `
+                                        <div class="cms-info-item">
+                                            <h4>${escHome(n.title)} ${n.subtitle ? `<span class="cms-pill">${escHome(n.subtitle)}</span>` : ""}</h4>
+                                            <p>${escHome(n.body)}</p>
+                                        </div>
+                                    `).join("")
+                                    : `<p style="font-size:13px;color:#64748b;">No active notices at this time.</p>`}
+                            </div>
+                        </div>
+                    </section>
+                `);
+            }
+
+            const gallery = Array.isArray(items.gallery) ? items.gallery : [];
+            if (gallery.length) {
+                sectionsHtml.push(`
+                    <section class="cms-block">
+                        <h2>Hospital Facilities Gallery</h2>
+                        <div class="cms-cards-grid">
+                            ${gallery.map((g) => `
+                                <div class="cms-card">
+                                    ${g.imageUrl ? `<img src="${escHome(g.imageUrl)}" alt="${escHome(g.title)}" onerror="this.style.display='none'">` : ""}
+                                    <div class="cms-card-body">
+                                        <h3>${escHome(g.title)}</h3>
+                                        <p>${escHome(g.body || "")}</p>
+                                    </div>
+                                </div>
+                            `).join("")}
+                        </div>
+                    </section>
+                `);
+            }
+
+            const faqs = Array.isArray(items.faqs) ? items.faqs : [];
+            const testimonials = Array.isArray(items.testimonials) ? items.testimonials : [];
+            if (faqs.length || testimonials.length || (contact.active !== false && contact.address)) {
+                sectionsHtml.push(`
+                    <section class="cms-block">
+                        <div class="cms-two-col">
+                            <div>
+                                <h2>Frequently Asked Questions</h2>
+                                ${faqs.map((q) => `
+                                    <div class="cms-info-item">
+                                        <h4>${escHome(q.title)}</h4>
+                                        <p>${escHome(q.body)}</p>
+                                    </div>
+                                `).join("")}
+                            </div>
+                            <div>
+                                <h2>Patient Testimonials &amp; Contact Info</h2>
+                                ${testimonials.map((t) => `
+                                    <div class="cms-info-item">
+                                        <h4>${escHome(t.title)} — <small style="color:#0369a1;">${escHome(t.subtitle || "Patient")}</small></h4>
+                                        <p>${escHome(t.body)}</p>
+                                    </div>
+                                `).join("")}
+                                ${contact.active !== false ? `
+                                    <div class="cms-info-item" style="border-left-color:#16a34a;">
+                                        <h4>${escHome(contact.hospitalName || "VITALDESK Hospital")}</h4>
+                                        <p>📍 ${escHome(contact.address)}<br>📞 ${escHome(contact.phone)} (Emergency: ${escHome(contact.emergencyPhone || "102")})<br>✉ ${escHome(contact.email)}<br>🕒 ${escHome(contact.workingHours)}</p>
+                                    </div>
+                                ` : ""}
+                            </div>
+                        </div>
+                    </section>
+                `);
+            }
+
+            if (mount) mount.innerHTML = sectionsHtml.join("");
+        } catch (_) {}
+    })();
 </script>
 
 <div class="footer">
-    <p>&copy; 2026 VITALDESK. All rights reserved.</p>
+    <p id="cms-footer-text">&copy; 2026 VITALDESK. All rights reserved.</p>
     <!-- AI CHAT BUTTON -->
 <div id="ai-chat-btn">💬</div>
 

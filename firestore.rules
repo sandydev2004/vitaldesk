@@ -28,6 +28,13 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Immutable Admin CMS & Security Activity Audit Logs:
+    // readable ONLY by verified Super Admin; no client writes, edits, or deletes allowed.
+    match /admin_audit_logs/{logId} {
+      allow read: if isSuperAdmin();
+      allow write: if false;
+    }
+
     // System bootstrap & internal config: backend Admin SDK only
     match /system_config/{docId} {
       allow read, write: if false;

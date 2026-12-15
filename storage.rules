@@ -28,6 +28,20 @@ service firebase.storage {
         );
     }
 
+    // Public CMS media images (doctors, medicines, services, gallery):
+    // readable publicly, writable ONLY by verified Super Admin.
+    match /cms/{folder}/{fileName} {
+      allow read: if true;
+      allow write: if isSuperAdmin()
+        && request.resource != null
+        && request.resource.size <= 3 * 1024 * 1024
+        && (
+          request.resource.contentType == 'image/jpeg' ||
+          request.resource.contentType == 'image/png' ||
+          request.resource.contentType == 'image/webp'
+        );
+    }
+
     // Deny all other storage paths by default
     match /{allPaths=**} {
       allow read, write: if false;
