@@ -49,7 +49,7 @@
   ],
   "routes": [
     {
-      "src": "^/(?:backend|scripts|backups|node_modules)(?:/.*)?$",
+      "src": "^/(?:api/index\\.js|backend|scripts|backups|node_modules|\\.git)(?:/.*)?$",
       "status": 403
     },
     {
@@ -57,23 +57,32 @@
       "status": 403
     },
     {
-      "src": "/api/(.*)",
+      "src": "^/api(?:/(.*))?$",
       "dest": "/api/index.js"
     },
     {
-      "src": "/favicon\\.ico",
+      "src": "^/favicon\\.ico$",
       "status": 204
     },
     {
-      "src": "/",
+      "src": "^/.*$",
+      "headers": {
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "SAMEORIGIN",
+        "Referrer-Policy": "strict-origin-when-cross-origin"
+      },
+      "continue": true
+    },
+    {
+      "src": "^/$",
       "dest": "/index.html"
     },
     {
       "handle": "filesystem"
     },
     {
-      "src": "/(.*)",
-      "dest": "/api/index.js"
+      "src": "^/.*$",
+      "status": 404
     }
   ]
 }
