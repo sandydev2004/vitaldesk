@@ -7,15 +7,17 @@
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500&family=Poppins:wght@400;600&display=swap');
 
+    *{ box-sizing: border-box; }
     body, html {
-        height: 100%;
+        min-height: 100%;
         margin: 0;
         font-family: 'Poppins', sans-serif;
         background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
         display: flex;
         justify-content: center;
         align-items: center;
-        overflow: hidden;
+        overflow-x: hidden;
+        padding: 16px;
     }
 
     /* Glowing overlay effect */
@@ -34,7 +36,8 @@
         background: rgba(10, 25, 50, 0.8);
         border-radius: 25px;
         padding: 40px;
-        width: 400px;
+        width: 100%;
+        max-width: 400px;
         box-shadow: 0 0 30px #00f0ff, 0 0 60px #ff00ff;
         text-align: center;
         border: 2px solid rgba(0,255,255,0.4);
@@ -102,12 +105,15 @@
 
     @media screen and (max-width: 480px) {
         .contact-card {
-            width: 90%;
-            padding: 30px;
+            padding: 24px 18px;
         }
 
         .contact-card h2 {
-            font-size: 28px;
+            font-size: 24px;
+            margin-bottom: 18px;
+        }
+        .contact-card button {
+            width: 100%;
         }
     }
 </style>

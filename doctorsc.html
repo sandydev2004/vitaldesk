@@ -63,7 +63,8 @@ h2{
 }
 
 select{
-    width:320px;
+    width:100%;
+    max-width:320px;
     padding:16px 18px;
     border-radius:14px;
     border:none;
@@ -163,8 +164,11 @@ footer{
 
 /* ===== RESPONSIVE ===== */
 @media(max-width:768px){
+    header{ padding:24px 14px; }
+    header h1{ font-size:28px; }
+    main{ padding:32px 14px; }
     .card{
-        padding:28px;
+        padding:24px 16px;
     }
     .info{
         flex-direction:column;
@@ -173,6 +177,10 @@ footer{
     }
     select{
         width:100%;
+    }
+    button{
+        width:100%;
+        padding:14px 20px;
     }
 }
 

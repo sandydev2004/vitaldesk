@@ -26,8 +26,13 @@
         button:hover:not(:disabled){transform:translateY(-2px); opacity:0.92;}
         button:disabled{opacity:0.6; cursor:not-allowed;}
         .note{text-align:center; font-size:13px; color:#777; margin-top:14px;}
-        .nav-links{display:flex; justify-content:space-between; margin-top:16px; font-size:13px;}
+        .nav-links{display:flex; justify-content:space-between; margin-top:16px; font-size:13px; flex-wrap:wrap; gap:8px;}
         .nav-links a{color:#1e3c72; text-decoration:none; font-weight:500;}
+        @media (max-width: 480px) {
+            body{ padding:14px; }
+            .upload-wrapper{ padding:22px 16px; }
+            .upload-wrapper h2{ font-size:22px; }
+        }
     </style>
 </head>
 <body>

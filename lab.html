@@ -112,6 +112,16 @@
         }
 
         .footer b { color: #ffd500; }
+
+        @media screen and (max-width: 768px) {
+            .lab-page { padding: 28px 14px; }
+            .lab-page h2 { font-size: 24px; }
+            .price-info { margin-bottom: 28px; font-size: 14px; }
+            .lab-card { width: calc(50% - 14px); min-width: 220px; }
+        }
+        @media screen and (max-width: 480px) {
+            .lab-card { width: 100%; max-width: 340px; }
+        }
     </style>
 </head>
 <body>

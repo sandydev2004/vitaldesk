@@ -2,16 +2,25 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Order History - Firebase</title>
     <style>
-        body{ margin:0; font-family:Arial; padding:40px; min-height:100vh; background: linear-gradient(135deg,#5f2cff,#00c6ff); }
+        *{ box-sizing:border-box; }
+        body{ margin:0; font-family:Arial; padding:40px 20px; min-height:100vh; background: linear-gradient(135deg,#5f2cff,#00c6ff); }
         h2{ text-align:center; color:white; letter-spacing:1px; margin-bottom:20px; }
-        table{ width:90%; margin:auto; border-collapse:collapse; background: rgba(255,255,255,0.15); backdrop-filter: blur(12px); border-radius:12px; overflow:hidden; box-shadow:0 10px 30px rgba(0,0,0,0.2); }
-        th{ background: linear-gradient(90deg,#7b2cff,#00c6ff); color:white; padding:14px; font-size:15px; }
-        td{ padding:12px; text-align:center; color:white; border-bottom:1px solid rgba(255,255,255,0.2); }
+        .table-wrap{ width:90%; max-width:1000px; margin:auto; overflow-x:auto; border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,0.2); }
+        table{ width:100%; border-collapse:collapse; background: rgba(255,255,255,0.15); backdrop-filter: blur(12px); border-radius:12px; overflow:hidden; }
+        th{ background: linear-gradient(90deg,#7b2cff,#00c6ff); color:white; padding:14px; font-size:15px; white-space:nowrap; }
+        td{ padding:12px; text-align:center; color:white; border-bottom:1px solid rgba(255,255,255,0.2); font-size:14px; }
         tr:hover td{ background: rgba(255,255,255,0.15); }
         .no-data{ color:#eee; font-weight:bold; }
         .reset-btn{ display:block; margin:20px auto; padding:12px 22px; background: linear-gradient(90deg,#ff00cc,#3333ff); color:white; border:none; cursor:pointer; border-radius:30px; font-weight:bold; transition:.3s; box-shadow:0 6px 18px rgba(0,0,0,0.25); }
+        @media (max-width: 768px) {
+            body{ padding: 20px 12px; }
+            .table-wrap{ width:100%; }
+            h2{ font-size:22px; }
+            th, td{ padding:10px 8px; font-size:13px; }
+        }
     </style>
 </head>
 
@@ -19,6 +28,7 @@
 
 <h2>🧾 My Order History</h2>
 
+<div class="table-wrap">
 <table>
     <thead>
         <tr>
@@ -33,6 +43,7 @@
         <tr><td colspan='5' class='no-data'>Checking authentication...</td></tr>
     </tbody>
 </table>
+</div>
 
 <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script>

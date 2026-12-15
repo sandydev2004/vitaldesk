@@ -25,6 +25,13 @@
     }
     .actions a.back { background: rgba(255,255,255,0.18); }
     #jitsi-container { width: 100%; flex: 1; min-height: 82vh; }
+    @media (max-width: 600px) {
+      .topbar { padding: 12px 14px; }
+      .topbar h2 { font-size: 16px; }
+      .actions { width: 100%; }
+      .actions a, .actions button { flex: 1 1 auto; text-align: center; }
+      #jitsi-container { min-height: 75vh; }
+    }
   </style>
 </head>
 <body>

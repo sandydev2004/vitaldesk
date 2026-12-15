@@ -110,7 +110,7 @@
         }
         .cms-cards-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
             gap: 16px;
         }
         .cms-card {
@@ -173,7 +173,7 @@
         }
         .cms-two-col {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
             gap: 18px;
         }
         .cms-info-item {
@@ -185,13 +185,23 @@
         }
         .cms-info-item h4 { font-size: 14px; color: #0f172a; margin-bottom: 4px; }
         .cms-info-item p { font-size: 13px; color: #475569; line-height: 1.45; }
+        @media screen and (max-width: 768px) {
+            .welcome-headline { font-size: 28px; }
+            .welcome-headline span { font-size: 34px; }
+            .cms-portal-sections { padding: 0 12px; gap: 16px; }
+            .cms-block { padding: 16px 14px; }
+            .cms-block h2 { font-size: 18px; }
+            .profile-dropdown { width: min(220px, calc(100vw - 24px)); }
+            #ai-chat-btn { width: 54px; height: 54px; font-size: 24px; right: 14px; bottom: 14px; }
+            #ai-chat-container { width: calc(100vw - 24px); max-width: 350px; height: min(460px, 72vh); right: 12px; bottom: 78px; }
+        }
     </style>
 </head>
 
 <body>
 
 <div class="header">
-    <nav>
+    <nav class="mobile-collapsible" id="home-main-nav">
         <div class="user-profile-container" id="profile-area">
             <div class="profile-trigger" id="profile-trigger">
                 <img src="https://cdn-icons-png.flaticon.com/512/3135/3135715.png" class="user-icon" alt="User">
@@ -250,6 +260,7 @@
             </div>
         </div>
         <a href="cont.html" class="contact-btn">Contact Us</a>
+        <button type="button" class="mobile-menu-toggle" id="home-menu-toggle" aria-label="Toggle Menu">&#9776; Menu</button>
     </nav>
 </div>
 
@@ -299,6 +310,23 @@
     });
 
     document.addEventListener('click', () => dropdown.classList.remove('show'));
+
+    const mobileToggle = document.getElementById('home-menu-toggle');
+    const mainNav = document.getElementById('home-main-nav');
+    if (mobileToggle && mainNav) {
+        mobileToggle.addEventListener('click', (e) => {
+            e.stopPropagation();
+            mainNav.classList.toggle('nav-open');
+        });
+        mainNav.querySelectorAll('.drop-btn').forEach((btn) => {
+            btn.addEventListener('click', (ev) => {
+                if (window.innerWidth <= 768) {
+                    ev.preventDefault();
+                    btn.parentElement.classList.toggle('open');
+                }
+            });
+        });
+    }
 
     // Check Login State, Enforce Custom Claims & Show Welcome Message
     onAuthStateChanged(auth, async (user) => {

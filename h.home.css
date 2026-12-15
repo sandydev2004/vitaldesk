@@ -305,21 +305,134 @@ button.call-ambulance {
     margin: 0 10px;
 }
 
-/* ===== MOBILE ===== */
-@media screen and (max-width: 768px) {
+/* ===== MOBILE & TABLET RESPONSIVE ===== */
+html, body {
+    overflow-x: hidden;
+    max-width: 100%;
+}
+
+.mobile-menu-toggle {
+    display: none;
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 8px;
+    padding: 7px 12px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-left: auto;
+}
+
+@media screen and (max-width: 1024px) {
     .header nav {
-        flex-direction: column;
-        align-items: flex-start;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+    .hero-news {
+        width: 82%;
+    }
+}
+
+@media screen and (max-width: 768px) {
+    .header {
+        padding: 10px 14px;
+    }
+
+    .header nav {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .mobile-menu-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .header nav.mobile-collapsible > .dropdown,
+    .header nav.mobile-collapsible > a:not(:first-child),
+    .header nav.mobile-collapsible > .search-container {
+        display: none;
+        width: 100%;
+    }
+
+    .header nav.mobile-collapsible.nav-open > .dropdown,
+    .header nav.mobile-collapsible.nav-open > a:not(:first-child),
+    .header nav.mobile-collapsible.nav-open > .search-container {
+        display: block;
+    }
+
+    .header nav.mobile-collapsible.nav-open > .search-container {
+        display: flex;
+        margin-left: 0;
+    }
+
+    .header nav.mobile-collapsible.nav-open #search-input {
+        flex: 1;
+        width: auto;
+        min-width: 0;
+    }
+
+    .dropdown-menu {
+        position: static;
+        opacity: 1;
+        visibility: visible;
+        transform: none;
+        display: none;
+        width: 100%;
+        margin-top: 4px;
+    }
+
+    .dropdown.open .dropdown-menu,
+    .dropdown:hover .dropdown-menu {
+        display: block;
+    }
+
+    .hero {
+        padding: 40px 16px;
     }
 
     .cta-buttons {
+        margin-top: 26px;
         display: flex;
         flex-direction: column;
         align-items: center;
     }
 
+    .cta-buttons button {
+        width: 100%;
+        max-width: 280px;
+        margin: 8px 0;
+        padding: 14px 24px;
+    }
+
     .hero-news {
-        width: 90%;
+        width: 96%;
+        font-size: 14px;
+    }
+
+    .features {
+        flex-direction: column;
+        gap: 16px;
+    }
+
+    .feature {
+        width: 100%;
+    }
+}
+
+@media screen and (max-width: 480px) {
+    .hero h1 {
+        font-size: 32px;
+        letter-spacing: 1px;
+    }
+
+    .live-chat-top a {
+        padding: 12px 26px;
+        font-size: 16px;
     }
 }
 /* ===== LIVE CHAT TOP CENTER ===== */

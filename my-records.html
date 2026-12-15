@@ -44,6 +44,15 @@
         }
         .notif-item.unread { background: #eff6ff; border-color: #93c5fd; }
         .notif-item small { color: #64748b; display: block; margin-top: 4px; }
+        @media (max-width: 768px) {
+            body { padding: 12px 10px; overflow-x: hidden; }
+            .topbar { padding: 14px; }
+            .topbar h1 { font-size: 18px; }
+            .topbar > div:last-child { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+            .topbar a { margin-left: 0; font-size: 12px; padding: 7px 10px; }
+            .card { padding: 14px; }
+            th, td { padding: 9px 7px; font-size: 12px; }
+        }
     </style>
 </head>
 <body>

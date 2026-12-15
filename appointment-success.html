@@ -10,8 +10,10 @@
 <script src="auth-guard.js"></script>
 
 <style>
+*{box-sizing:border-box;}
 body{
     margin:0;
+    padding:16px;
     font-family:'Segoe UI',sans-serif;
     min-height:100vh;
     display:flex;
@@ -26,6 +28,7 @@ body{
     border-radius:20px;
     text-align:center;
     box-shadow:0 15px 40px rgba(0,0,0,.35);
+    width:100%;
     max-width:500px;
     animation:fadeSlide .7s ease;
 }
@@ -76,6 +79,12 @@ button:hover{
         opacity:1;
         transform:translateY(0);
     }
+}
+@media(max-width:480px){
+    .card{ padding:28px 18px; }
+    h1{ font-size:24px; }
+    p{ font-size:15px; }
+    button{ width:100%; padding:14px 20px; }
 }
 </style>
 </head>

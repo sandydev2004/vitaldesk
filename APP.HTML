@@ -77,6 +77,14 @@ tr:nth-child(even){ background:#fafafa; }
 .video-btn { background:#0284c7; color:white; }
 .cancel-btn { background:#ef4444; color:white; }
 .cancel-btn:disabled { opacity:0.5; cursor:not-allowed; }
+@media (max-width: 600px) {
+    body { padding: 14px 10px; }
+    .top-nav { gap: 8px; }
+    .top-nav > div { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+    .top-nav a { padding: 7px 10px; font-size: 13px; }
+    h2 { font-size: 20px; }
+    th, td { padding: 9px 7px; font-size: 12px; }
+}
 </style>
 </head>
 <body>

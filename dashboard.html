@@ -124,12 +124,15 @@
         }
 
         @media (max-width: 768px) {
-            body { flex-direction: column; }
-            .sidebar { width: 100%; height: auto; position: static; padding: 12px 10px; }
-            .sidebar h2 { margin-bottom: 12px; }
-            .sidebar a { display: inline-block; padding: 8px 12px; }
-            .main { margin-left: 0; }
-            .cards { padding: 16px; }
+            body { flex-direction: column; overflow-x: hidden; }
+            .sidebar { width: 100%; height: auto; position: static; padding: 12px 10px; text-align: center; }
+            .sidebar h2 { margin-bottom: 10px; font-size: 20px; }
+            .sidebar a { display: inline-block; padding: 8px 10px; font-size: 13px; }
+            .main { margin-left: 0; min-width: 0; }
+            .topbar { padding: 12px 14px; flex-wrap: wrap; gap: 10px; }
+            .topbar h3 { font-size: 17px; }
+            .cards { padding: 14px; gap: 14px; }
+            .card { min-width: min(220px, 100%); padding: 18px 14px; }
         }
 
     </style>

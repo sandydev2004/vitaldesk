@@ -107,6 +107,20 @@
         .login-links a:hover {
             text-decoration: underline;
         }
+
+        @media screen and (max-width: 768px) {
+            .header { padding: 10px 14px; }
+            .header nav {
+                flex-direction: row !important;
+                flex-wrap: wrap !important;
+                align-items: center !important;
+                gap: 8px !important;
+            }
+            .header nav a { padding: 7px 10px; font-size: 13px; }
+            .login-hero { padding: 24px 14px; }
+            .login-box { padding: 26px 18px; }
+            .login-box h2 { font-size: 32px; }
+        }
     </style>
 </head>
 

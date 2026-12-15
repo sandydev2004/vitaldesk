@@ -534,6 +534,7 @@
         @media (max-width: 820px) {
             body {
                 flex-direction: column;
+                overflow-x: hidden;
             }
             .sidebar {
                 position: static;
@@ -541,16 +542,58 @@
             }
             .main {
                 margin-left: 0;
+                padding: 14px;
             }
+            .brand {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                padding: 14px 16px;
+            }
+            .mobile-sidebar-btn {
+                display: inline-flex !important;
+                align-items: center;
+                gap: 6px;
+                background: rgba(56, 189, 248, 0.22);
+                color: #fff;
+                border: 1px solid rgba(255, 255, 255, 0.28);
+                padding: 7px 12px;
+                border-radius: 8px;
+                font-size: 13px;
+                font-weight: 600;
+                cursor: pointer;
+            }
+            .sidebar.mobile-collapsed .nav-list,
+            .sidebar.mobile-collapsed .sidebar-footer {
+                display: none;
+            }
+            .overview-grid {
+                grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+            }
+        }
+        @media (max-width: 600px) {
+            .topbar { padding: 12px 14px; }
+            .topbar-title h1 { font-size: 17px; }
+            .topbar-actions { width: 100%; gap: 8px; }
+            .topbar-actions .btn, .panel-controls .btn { flex: 1 1 auto; text-align: center; }
+            .panel { padding: 14px; }
+            .search-box { min-width: 0 !important; width: 100%; }
+            .filter-control { width: 100%; }
+            .stats-grid, .auth-kpi-grid { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+            .swal2-popup { max-width: calc(100vw - 20px) !important; padding: 16px 12px !important; }
+            .swal2-html-container [style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
         }
     </style>
 </head>
 <body>
 
-<aside class="sidebar" id="admin-sidebar" style="display: none;">
+<aside class="sidebar mobile-collapsed" id="admin-sidebar" style="display: none;">
     <div class="brand">
-        <h2>VITALDESK Admin</h2>
-        <p>Hospital Management Console</p>
+        <div>
+            <h2>VITALDESK Admin</h2>
+            <p>Hospital Management Console</p>
+        </div>
+        <button type="button" class="mobile-sidebar-btn" style="display:none;" onclick="document.getElementById('admin-sidebar').classList.toggle('mobile-collapsed')">&#9776; Menu</button>
     </div>
 
     <div class="nav-list">
@@ -1211,6 +1254,8 @@ async function refreshAdminData() {
 document.querySelectorAll(".nav-item").forEach((btn) => {
     btn.addEventListener("click", () => {
         if (!isVerifiedAdmin) return;
+        const sb = document.getElementById("admin-sidebar");
+        if (sb && window.innerWidth <= 820) sb.classList.add("mobile-collapsed");
         switchTab(btn.dataset.tab);
     });
 });

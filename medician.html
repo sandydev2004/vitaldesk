@@ -202,14 +202,22 @@
     }
 
     @media screen and (max-width: 768px) {
+        .header { padding: 14px 16px; }
+        .header nav { display: flex; flex-wrap: wrap; gap: 10px; }
+        .header nav a { margin-left: 0; font-size: 14px; }
+        .search-container { width: 100%; }
+        .search-container select, .search-container input { flex: 1; min-width: 0; }
+        .medicine-page { padding: 36px 16px; }
+        .medicine-page h2 { font-size: 26px; letter-spacing: 1px; }
         .medicine-card {
-            width: 45%;
+            width: calc(50% - 14px);
         }
     }
 
     @media screen and (max-width: 480px) {
         .medicine-card {
-            width: 92%;
+            width: 100%;
+            max-width: 340px;
         }
     }
 

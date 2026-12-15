@@ -184,13 +184,35 @@
 
         /* ===== MOBILE RESPONSIVE ===== */
         @media screen and (max-width: 768px) {
+            .header {
+                padding: 14px 16px;
+                flex-wrap: wrap;
+                gap: 10px;
+            }
+            .header nav {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 10px;
+            }
+            .header nav a {
+                margin-left: 0;
+            }
+            .doctor-schedule {
+                padding: 36px 16px;
+            }
+            .doctor-schedule h2 {
+                font-size: 28px;
+                margin-bottom: 28px;
+            }
             .doctor-card {
-                width: 45%;
+                width: calc(50% - 16px);
+                padding: 18px;
             }
         }
         @media screen and (max-width: 480px) {
             .doctor-card {
-                width: 90%;
+                width: 100%;
+                max-width: 340px;
             }
         }
     </style>
