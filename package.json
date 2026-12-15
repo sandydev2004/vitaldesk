@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "VITALDESK Hospital Digital Portal",
   "main": "server.js",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "start": "node server.js",
     "set-admin": "node scripts/set-admin.js"

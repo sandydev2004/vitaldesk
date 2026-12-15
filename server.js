@@ -1,6 +1,9 @@
-require("dotenv").config();
-
+const fs = require("fs");
 const path = require("path");
+if (!process.env.VERCEL && fs.existsSync(path.join(__dirname, ".env"))) {
+    require("dotenv").config();
+}
+
 const { exec } = require("child_process");
 const express = require("express");
 const cors = require("cors");
@@ -110,6 +113,14 @@ app.use((req, res, next) => {
     return next();
 });
 
+app.get("/", (req, res) => {
+    res.sendFile(path.join(ROOT_DIR, "index.html"));
+});
+
+app.get("/favicon.ico", (req, res) => {
+    res.status(204).end();
+});
+
 app.use(
     express.static(ROOT_DIR, {
         index: "index.html",
@@ -122,7 +133,7 @@ app.use((req, res) => {
 });
 
 function openBrowser(url) {
-    if (process.env.NO_OPEN === "1") return;
+    if (process.env.NO_OPEN === "1" || process.env.VERCEL) return;
     if (process.platform === "win32") {
         exec(`start "" "${url}"`);
     } else if (process.platform === "darwin") {
@@ -132,7 +143,7 @@ function openBrowser(url) {
     }
 }
 
-if (require.main === module) {
+if (!process.env.VERCEL && require.main === module) {
     app.listen(PORT, () => {
         const url = `http://localhost:${PORT}/`;
         console.log(`VITALDESK server running at ${url}`);

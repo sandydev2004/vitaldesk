@@ -1,0 +1,15 @@
+# Local environment secrets and Firebase Admin key files (configure in Vercel Dashboard instead)
+.env
+.env.*
+!.env.example
+serviceAccountKey.json
+*firebase-adminsdk*.json
+
+# Local backups, logs, and non-runtime presentation/audit files
+backups/
+*.log
+*.pptx
+VITALDESK_COMPLETE_AUDIT.md
+VITALDESK_FINAL_AUDIT.md
+.DS_Store
+Thumbs.db

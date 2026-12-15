@@ -1,6 +1,8 @@
-require("dotenv").config();
 const fs = require("fs");
 const path = require("path");
+if (!process.env.VERCEL && fs.existsSync(path.resolve(__dirname, "..", ".env"))) {
+    require("dotenv").config();
+}
 const {
     initializeApp,
     getApps,
