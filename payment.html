@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Verified Checkout | VITALDESK</title>
+
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="auth-guard.js"></script>
+
+<style>
+body{
+    margin:0;
+    padding:20px;
+    font-family:Arial, sans-serif;
+    background:linear-gradient(135deg,#667eea,#764ba2);
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    min-height:100vh;
+}
+
+.card{
+    background:white;
+    padding:36px 32px;
+    border-radius:14px;
+    text-align:center;
+    box-shadow:0 10px 30px rgba(0,0,0,0.3);
+    max-width:440px;
+    width:100%;
+}
+
+h2{ margin-bottom:14px; color:#1e3a8a; }
+.summary { font-size:15px; color:#334155; line-height:1.6; margin-bottom:18px; }
+.notice {
+    display:none;
+    margin:14px 0;
+    padding:12px;
+    border-radius:8px;
+    font-size:13px;
+    text-align:left;
+    background:#fef3c7;
+    color:#92400e;
+    border:1px solid #f59e0b;
+}
+.notice.error {
+    background:#fee2e2;
+    color:#991b1b;
+    border-color:#ef4444;
+}
+
+button{
+    width:100%;
+    padding:14px 28px;
+    font-size:17px;
+    font-weight:bold;
+    border:none;
+    border-radius:30px;
+    background:linear-gradient(135deg,#0284c7,#1e3a8a);
+    color:white;
+    cursor:pointer;
+    transition:0.2s;
+}
+button:hover:not(:disabled){ transform:translateY(-2px); }
+button:disabled{ opacity:0.55; cursor:not-allowed; }
+.back-link { display:inline-block; margin-top:16px; color:#475569; font-size:13px; text-decoration:none; }
+</style>
+</head>
+<body>
+
+<div class="card">
+    <h2>💳 Verified Checkout</h2>
+    <p id="payment-info" class="summary">Loading checkout details...</p>
+    <div id="gateway-notice" class="notice"></div>
+    <button id="pay-btn" onclick="payNow()" disabled>Pay with Razorpay</button>
+    <a href="h home page.html" class="back-link">← Return to Home Portal</a>
+</div>
+
+<script>
+const escapeHtml = window.VITALDESK_AUTH.escapeHtml;
+let currentUser = null;
+let gatewayConfig = null;
+let pending = null;
+let booking = null;
+
+try {
+    const pendingRaw = sessionStorage.getItem("pendingBooking");
+    const bookingRaw = sessionStorage.getItem("booking");
+    pending = pendingRaw ? JSON.parse(pendingRaw) : null;
+    booking = bookingRaw ? JSON.parse(bookingRaw) : null;
+} catch (_) {
+    pending = null;
+    booking = null;
+}
+
+const infoEl = document.getElementById("payment-info");
+const noticeEl = document.getElementById("gateway-notice");
+const payBtn = document.getElementById("pay-btn");
+
+function showNotice(text, isError) {
+    noticeEl.textContent = text;
+    noticeEl.className = isError ? "notice error" : "notice";
+    noticeEl.style.display = "block";
+}
+
+function renderSummary(cfg) {
+    if (!pending && !booking) {
+        infoEl.innerHTML = `No pending payment found. <a href="h home page.html">Go to Home</a>`;
+        payBtn.disabled = true;
+        return;
+    }
+
+    const fees = (cfg && cfg.fees) || { appointment: 500, lab: 1200 };
+    const medPrices = (cfg && cfg.medicinePrices) || {};
+
+    if (pending && pending.dbFolder === "lab_bookings") {
+        const testName = (pending.data && pending.data.test_type) || "Lab Test";
+        infoEl.innerHTML = `Diagnostic Lab Test: <b>${escapeHtml(testName)}</b><br>Verified Fee: <b>₹${escapeHtml(fees.lab)}</b>`;
+    } else if (pending) {
+        const med = (pending.data && pending.data.medicine) || "Medicine";
+        const qty = Math.max(1, parseInt(pending.data && pending.data.quantity, 10) || 1);
+        const catalogEntry = medPrices[med];
+        const unit = catalogEntry && Number.isFinite(catalogEntry.price) ? catalogEntry.price : 50;
+        const total = qty * unit;
+        infoEl.innerHTML = `Medicine: <b>${escapeHtml(med)}</b> × ${escapeHtml(qty)}<br>Verified Total: <b>₹${escapeHtml(total)}</b>`;
+    } else if (booking) {
+        infoEl.innerHTML = `Appointment with <b>${escapeHtml(booking.doctor || "Doctor")}</b><br>Consultation Fee: <b>₹${escapeHtml(fees.appointment)}</b>`;
+    }
+}
+
+window.VITALDESK_AUTH.guardPage({
+    loginUrl: "login.html",
+    onAuthenticated: async (user) => {
+        currentUser = user;
+        try {
+            const token = await user.getIdToken();
+            const res = await fetch("/api/patient/payment/config", {
+                headers: { "Authorization": "Bearer " + token }
+            });
+            gatewayConfig = await res.json().catch(() => ({}));
+            renderSummary(gatewayConfig);
+
+            if (!pending && !booking) return;
+
+            if (!res.ok || !gatewayConfig.configured) {
+                payBtn.disabled = true;
+                showNotice(
+                    gatewayConfig.liveBlocked
+                        ? "Live Razorpay keys are blocked until ALLOW_LIVE_PAYMENTS=1. Configure Razorpay Test Mode keys (rzp_test_*) in .env."
+                        : "Razorpay Test Mode credentials are not configured in .env yet (RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET). Payments cannot be completed without verified gateway signatures.",
+                    false
+                );
+                return;
+            }
+
+            payBtn.disabled = false;
+            payBtn.textContent = gatewayConfig.mode === "test"
+                ? "Pay Now (Razorpay Test Mode)"
+                : "Pay Now (Razorpay)";
+        } catch (err) {
+            showNotice("Unable to load checkout configuration: " + err.message, true);
+        }
+    }
+});
+
+async function payNow() {
+    if (!currentUser) {
+        window.location.href = "login.html";
+        return;
+    }
+    if (!gatewayConfig || !gatewayConfig.configured) {
+        showNotice("Payment gateway is not configured on the server.", true);
+        return;
+    }
+
+    const flowType = pending
+        ? (pending.dbFolder === "lab_bookings" ? "lab_bookings" : "orders")
+        : (booking ? "appointments" : "");
+    if (!flowType) return;
+
+    const dataPayload = pending ? (pending.data || {}) : (booking || {});
+    payBtn.disabled = true;
+    payBtn.textContent = "Creating Verified Order...";
+
+    try {
+        const idToken = await currentUser.getIdToken();
+        const orderRes = await fetch("/api/patient/payment/create-order", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer " + idToken
+            },
+            body: JSON.stringify({ flowType, data: dataPayload })
+        });
+        const orderData = await orderRes.json().catch(() => ({}));
+        if (!orderRes.ok) {
+            showNotice(orderData.error || "Unable to create Razorpay order.", true);
+            payBtn.disabled = false;
+            payBtn.textContent = "Retry Payment";
+            return;
+        }
+
+        if (typeof window.Razorpay !== "function") {
+            showNotice("Razorpay Checkout script failed to load. Check internet connectivity.", true);
+            payBtn.disabled = false;
+            payBtn.textContent = "Retry Payment";
+            return;
+        }
+
+        const rzp = new window.Razorpay({
+            key: orderData.keyId,
+            amount: orderData.amount,
+            currency: orderData.currency || "INR",
+            name: "VITALDESK Hospital",
+            description: orderData.summary || "Hospital Payment",
+            order_id: orderData.orderId,
+            prefill: {
+                name: currentUser.displayName || "",
+                email: currentUser.email || ""
+            },
+            theme: { color: "#0284c7" },
+            modal: {
+                ondismiss: () => {
+                    payBtn.disabled = false;
+                    payBtn.textContent = "Pay Now (Razorpay Test Mode)";
+                    showNotice("Checkout was cancelled before payment verification.", false);
+                }
+            },
+            handler: async (rzpResponse) => {
+                payBtn.disabled = true;
+                payBtn.textContent = "Verifying Signature...";
+                try {
+                    const freshToken = await currentUser.getIdToken();
+                    const verifyRes = await fetch("/api/patient/payment/verify", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Authorization": "Bearer " + freshToken
+                        },
+                        body: JSON.stringify({
+                            razorpay_order_id: rzpResponse.razorpay_order_id,
+                            razorpay_payment_id: rzpResponse.razorpay_payment_id,
+                            razorpay_signature: rzpResponse.razorpay_signature
+                        })
+                    });
+                    const verifyData = await verifyRes.json().catch(() => ({}));
+                    if (!verifyRes.ok) {
+                        showNotice("Verification Failed: " + (verifyData.error || "Signature rejected."), true);
+                        payBtn.disabled = false;
+                        payBtn.textContent = "Retry Payment";
+                        return;
+                    }
+
+                    alert("Payment Verified & Saved Successfully ✅");
+                    if (pending) {
+                        sessionStorage.removeItem("pendingBooking");
+                        window.location.href = flowType === "orders" ? "oderhistry.html" : "my-records.html";
+                    } else {
+                        sessionStorage.removeItem("booking");
+                        window.location.href = "APP.HTML";
+                    }
+                } catch (err) {
+                    showNotice("Network error during signature verification: " + err.message, true);
+                    payBtn.disabled = false;
+                    payBtn.textContent = "Retry Payment";
+                }
+            }
+        });
+
+        rzp.on("payment.failed", async (failResp) => {
+            const errDesc = (failResp && failResp.error && (failResp.error.description || failResp.error.reason)) || "Payment failed at gateway.";
+            const failedOrderId = (failResp && failResp.error && failResp.error.metadata && failResp.error.metadata.order_id) || orderData.orderId;
+            const failedPayId = (failResp && failResp.error && failResp.error.metadata && failResp.error.metadata.payment_id) || "";
+            try {
+                const freshToken = await currentUser.getIdToken();
+                await fetch("/api/patient/payment/failed", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Authorization": "Bearer " + freshToken
+                    },
+                    body: JSON.stringify({
+                        razorpay_order_id: failedOrderId,
+                        razorpay_payment_id: failedPayId,
+                        reason: errDesc
+                    })
+                });
+            } catch (_) {}
+            showNotice("Payment Failed: " + errDesc + " No amount was confirmed and your order was NOT marked Paid.", true);
+            payBtn.disabled = false;
+            payBtn.textContent = "Retry Payment";
+        });
+
+        rzp.open();
+    } catch (err) {
+        showNotice("Network Error: " + err.message, true);
+        payBtn.disabled = false;
+        payBtn.textContent = "Retry Payment";
+    }
+}
+</script>
+
+</body>
+</html>

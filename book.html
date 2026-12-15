@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Doctor Schedule | VITALDESK</title>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script>
+    <script src="firebase-config.js"></script>
+    <script src="auth-guard.js"></script>
+
+    <style>
+        /* ===== GLOBAL ===== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Poppins', sans-serif;
+        }
+
+        html, body {
+            height: 100%;
+            overflow-x: hidden;
+            background: linear-gradient(135deg, #a0e1e0, #70aae4);
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        /* ===== HEADER ===== */
+        .header {
+            background: linear-gradient(90deg, #1a3d63, #3a6ea5);
+            color: white;
+            padding: 20px 40px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            border-bottom-left-radius: 15px;
+            border-bottom-right-radius: 15px;
+        }
+
+        .header nav a {
+            color: #ffe0b3;
+            margin-left: 25px;
+            text-decoration: none;
+            font-weight: 500;
+            transition: 0.3s;
+        }
+
+        .header nav a:hover {
+            color: #fff;
+            text-shadow: 0 0 5px #fff;
+        }
+
+        /* ===== DOCTOR SCHEDULE PAGE ===== */
+        .doctor-schedule {
+            padding: 60px 30px;
+            text-align: center;
+        }
+
+        .doctor-schedule h2 {
+            font-size: 40px;
+            margin-bottom: 50px;
+            font-weight: 800;
+            color: #1a3d63;
+            text-shadow: 1px 1px 5px rgba(0,0,0,0.2);
+        }
+
+        .doctor-list {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 30px;
+        }
+
+        .doctor-card {
+            background: linear-gradient(145deg, #f6f6f6, #e0f7fa);
+            color: #1a3d63;
+            padding: 25px;
+            border-radius: 20px;
+            width: 240px;
+            text-align: center;
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.15);
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+
+        .doctor-card:hover {
+            transform: translateY(-10px) scale(1.03);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+        }
+
+        .doctor-card img {
+            width: 100%;
+            height: 180px;
+            object-fit: cover;
+            border-radius: 15px;
+            margin-bottom: 15px;
+            border: 3px solid #70aae4;
+        }
+
+        .doctor-card h3 {
+            font-size: 20px;
+            margin-bottom: 8px;
+            font-weight: 700;
+        }
+
+        .doctor-card h4 {
+            font-size: 14px;
+            color: #29cbf0;
+            font-style: italic;
+            margin-bottom: 10px;
+        }
+
+        .doctor-card p {
+            font-size: 15px;
+            margin-bottom: 15px;
+            font-weight: 500;
+        }
+
+        .doctor-card a {
+            background: linear-gradient(90deg, #1a3d63, #3a6ea5);
+            color: #fff;
+            padding: 8px 20px;
+            border-radius: 25px;
+            text-decoration: none;
+            font-weight: 600;
+            transition: 0.3s;
+        }
+
+        .doctor-card a:hover {
+            background: linear-gradient(90deg, #3a6ea5, #1a3d63);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+
+        /* ===== FOOTER ===== */
+        .footer {
+            background: linear-gradient(90deg, #1a3d63, #3a6ea5);
+            color: white;
+            padding: 25px;
+            text-align: center;
+            margin-top: auto;
+            border-top-left-radius: 15px;
+            border-top-right-radius: 15px;
+            box-shadow: 0 -5px 15px rgba(0,0,0,0.2);
+        }
+
+        .footer a {
+            color: #ffe0b3;
+            text-decoration: none;
+            margin: 0 12px;
+            font-weight: 500;
+            transition: 0.3s;
+        }
+
+        .footer a:hover {
+            color: #fff;
+            text-shadow: 0 0 5px #fff;
+        }
+
+        /* ===== MOBILE RESPONSIVE ===== */
+        @media screen and (max-width: 768px) {
+            .doctor-card {
+                width: 45%;
+            }
+        }
+        @media screen and (max-width: 480px) {
+            .doctor-card {
+                width: 90%;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- HEADER -->
+    <div class="header">
+        <h1>VITALDESK</h1>
+        <nav>
+            <a href="h home page.html">Home</a>
+            <a href="book.html">Appointments</a>
+            <a href="cont.html">Contact</a>
+        </nav>
+    </div>
+
+    <!-- DOCTOR SCHEDULE PAGE -->
+    <div class="doctor-schedule">
+        <h2>Our Expert Doctors</h2>
+        <div class="doctor-list">
+            <!-- Doctor 1 -->
+            <div class="doctor-card">
+                <img src="https://tse3.mm.bing.net/th/id/OIP.PBPYVES_vO2MW-UMqpAXQgHaHa?pid=Api&P=0&h=180" alt="Dr. John Doe">
+                <h3>Dr. John Doe</h3>
+                <h4>VITALDESK</h4>
+                <p>Cardiologist</p>
+                <a href="book1.html?doctor=Dr.%20John%20Doe">Book Appointment</a>
+            </div>
+            <!-- Doctor 2 -->
+            <div class="doctor-card">
+                <img src="https://tse1.mm.bing.net/th/id/OIP.ADpkiHRta4KsXkdye6a8IwHaHa?pid=Api&P=0&h=180" alt="Dr. Aysha khan">
+                <h3>Dr. Aysha Khan</h3>
+                <h4>VITALDESK</h4>
+                <p>Neurologist</p>
+                <a href="book1.html?doctor=Dr.%20Aysha%20Khan">Book Appointment</a>
+            </div>
+            <!-- Doctor 3 -->
+            <div class="doctor-card">
+                <img src="https://tse4.mm.bing.net/th/id/OIP.A49lx_97L7fV7S_f3k_maQHaHa?pid=Api&P=0&h=180" alt="Dr. Mark Lee">
+                <h3>Dr. Mark Lee</h3>
+                <h4>VITALDESK</h4>
+                <p>Dermatologist</p>
+                <a href="book1.html?doctor=Dr.%20Mark%20Lee">Book Appointment</a>
+            </div>
+            <!-- Doctor 4 -->
+            <div class="doctor-card">
+                <img src="https://static.vecteezy.com/system/resources/previews/027/394/886/original/doctor-lady-friendly-smiling-arms-crossed-png.png" alt="Dr. Lisa Ray">
+                <h3>Dr. Lisa Ray</h3>
+                <h4>VITALDESK</h4>
+                <p>Orthopedist</p>
+                <a href="book1.html?doctor=Dr.%20Lisa%20Ray">Book Appointment</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        <a href="viedo.html">Live Chat</a>
+        <a href="APP.HTML">My Appointments</a>
+    </div>
+
+<script>
+    window.VITALDESK_AUTH.guardPage({ loginUrl: "login.html" });
+</script>
+</body>
+</html>

@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign Up - VITALDESK</title>
+
+    <link rel="stylesheet" href="h.home.css">
+
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" rel="stylesheet">
+
+    <style>
+        .login-hero {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 80vh; 
+            position: relative;
+            z-index: 1;
+            padding: 40px 0; /* Thoda space upar-neeche form bada hone ki wajah se */
+        }
+
+        .login-box {
+            background: rgba(255, 255, 255, 0.15); 
+            backdrop-filter: blur(10px); 
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            padding: 40px;
+            border-radius: 15px;
+            width: 100%;
+            max-width: 450px; /* Thoda chouda kiya hai form ko */
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            color: white;
+            text-align: center;
+        }
+
+        .login-box h2 {
+            font-family: 'Great Vibes', cursive;
+            font-size: 40px;
+            margin-bottom: 5px;
+            color: #fff;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+
+        .login-box p {
+            font-family: 'Roboto', sans-serif;
+            font-size: 14px;
+            margin-bottom: 20px;
+            color: #ddd;
+        }
+
+        .input-group {
+            margin-bottom: 15px;
+            text-align: left;
+        }
+
+        .input-group label {
+            display: block;
+            font-size: 13px;
+            margin-bottom: 5px;
+            font-weight: 500;
+        }
+
+        .input-group input, .input-group select {
+            width: 100%;
+            padding: 10px;
+            border: none;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.9);
+            font-size: 15px;
+            outline: none;
+            box-sizing: border-box;
+        }
+
+        .login-btn {
+            width: 100%;
+            padding: 12px;
+            background-color: #00c3ff; 
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+            margin-top: 15px;
+        }
+
+        .login-btn:hover {
+            background-color: #008cba;
+            box-shadow: 0 0 10px #00c3ff;
+        }
+
+        .login-links {
+            margin-top: 20px;
+            text-align: center;
+            font-size: 14px;
+        }
+
+        .login-links a {
+            color: #ffeb3b; 
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        .login-links a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="header">
+    <nav>
+        <a href="h home page.html">Home</a> 
+        
+        <div class="dropdown">
+            <a href="#" class="drop-btn">Appointments ▾</a>
+            <div class="dropdown-menu">
+                <a href="book.html">Book Appointment</a>
+                <a href="APP.HTML">My Appointments</a>
+            </div>
+        </div>
+
+        <div class="dropdown">
+            <a href="#" class="drop-btn">Medicine ▾</a>
+            <div class="dropdown-menu">
+                <a href="medician.html">Order Medicine</a>
+            </div>
+        </div>
+
+        <a href="abmbulce.html">Emergency</a>
+        <a href="login.html">Login</a> <a href="cont.html" class="contact-btn">Contact Us</a>
+    </nav>
+</div>
+
+<div class="hero login-hero">
+    
+    <video autoplay muted loop id="bg-video">
+        <source src="doctor.mp4" type="video/mp4">
+    </video>
+
+    <div class="login-box">
+        <h2>VITALDESK</h2>
+        <p>Create a new account to access our services.</p>
+
+        <form id="registerForm">
+            
+            <div class="input-group">
+                <label for="fullName">Full Name</label>
+                <input type="text" id="fullName" placeholder="Enter Full Name" required>
+            </div>
+
+            <div class="input-group">
+                <label for="role">Account Role</label>
+                <select id="role" required>
+                    <option value="patient">Patient (Doctor / Staff / Admin assigned by Admin)</option>
+                </select>
+            </div>
+
+            <div class="input-group">
+                <label for="email">Email Address</label>
+                <input type="email" id="email" placeholder="Enter Email" required>
+            </div>
+
+            <div class="input-group">
+                <label for="password">Create Password (Min 6 characters)</label>
+                <input type="password" id="password" placeholder="Create Password" required minlength="6">
+            </div>
+
+            <div class="input-group">
+                <label for="confirmPassword">Confirm Password</label>
+                <input type="password" id="confirmPassword" placeholder="Confirm Password" required>
+            </div>
+
+            <button type="submit" class="login-btn">Sign Up</button>
+        </form>
+
+        <div class="login-links">
+            <a href="login.html">Already have an account? Login Here</a>
+        </div>
+    </div>
+
+</div>
+
+<div class="footer">
+    <p>&copy; 2025 DOCTERY. All rights reserved.</p>
+    <a href="viedo.html">Live Chat</a> | <a href="cont.html">Contact Us</a>
+</div>
+
+<script src="firebase-config.js"></script>
+<script src="password-toggle.js"></script>
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+    import { getAuth, createUserWithEmailAndPassword, updateProfile, signOut } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
+
+    const app = initializeApp(window.VITALDESK_FIREBASE_CONFIG);
+    const auth = getAuth(app);
+
+    const registerForm = document.getElementById("registerForm");
+    
+    registerForm.addEventListener("submit", async (event) => {
+        event.preventDefault(); 
+        
+        const name = document.getElementById("fullName").value.trim();
+        const email = document.getElementById("email").value.trim();
+        const password = document.getElementById("password").value;
+        const confirmPassword = document.getElementById("confirmPassword").value;
+
+        if(password !== confirmPassword) {
+            alert("Error: Passwords do not match! Please check again.");
+            return;
+        }
+
+        try {
+            const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+            const user = userCredential.user;
+            
+            await updateProfile(user, { displayName: name });
+
+            // Register metadata & default role securely via backend Admin SDK
+            const idToken = await user.getIdToken(true);
+            const regRes = await fetch("/api/auth/register-profile", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer " + idToken
+                },
+                body: JSON.stringify({ fullName: name })
+            });
+            if (!regRes.ok) {
+                const errPayload = await regRes.json().catch(() => ({}));
+                throw new Error(errPayload.error || "Failed to register user profile metadata on server.");
+            }
+
+            // Sign out so user completes an audited login on login.html
+            await signOut(auth);
+
+            alert("Account Created Successfully! Please login now.");
+            window.location.href = "login.html";
+        } catch (error) {
+            if (error && error.code === 'auth/email-already-in-use') {
+                alert("This email is already registered. Please Login.");
+            } else {
+                alert("Error: " + (error && error.message ? error.message : "Registration failed."));
+            }
+        }
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,358 @@
+/* ===== GLOBAL ===== */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Roboto', sans-serif;
+}
+
+html, body {
+    height: 100%;
+}
+
+body {
+    background: linear-gradient(135deg, #0066ff, #ffeb3b);
+    display: flex;
+    flex-direction: column;
+}
+
+.header nav {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
+.header nav a {
+    color: #fff;
+    text-decoration: none;
+    font-weight: 500;
+    padding: 8px 12px;
+    border-radius: 8px;
+    transition: 0.3s;
+}
+
+.header nav a:hover {
+    background-color: rgba(255,255,255,0.2);
+}
+
+.contact-btn {
+    background: linear-gradient(90deg, #00f0ff, #ff00ff);
+    color: #fff;
+    font-weight: 600;
+    padding: 10px 15px;
+    box-shadow: 0 0 10px #00f0ff, 0 0 20px #ff00ff;
+}
+
+.contact-btn:hover {
+    box-shadow: 0 0 20px #00f0ff, 0 0 40px #ff00ff;
+    transform: scale(1.05);
+}
+
+
+/* ===== DROPDOWN ===== */
+.dropdown {
+    position: relative;
+}
+
+.drop-btn {
+    color: #fff176;
+    text-decoration: none;
+    font-weight: 500;
+    cursor: pointer;
+}
+.dropdown:hover .dropdown-menu {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+
+/* ===== SEARCH RESULTS DROPDOWN ===== */
+/* SEARCH RESULTS DROPDOWN */
+.search-results {
+    position: absolute;
+    top: 100%; /* input ke just neeche */
+    right: 0;  /* right side align */
+    width: 180px; /* input ke width ke barabar */
+    background: rgb(62, 188, 182);
+    color: black;
+    border-radius: 8px;
+    max-height: 200px;
+    overflow-y: auto;
+    display: none;
+    z-index: 999;
+}
+
+
+.search-results a {
+    display: block;
+    padding: 10px 12px;
+    color: #003b6d;
+    text-decoration: none;
+    font-size: 14px;
+}
+
+.search-results a:hover {
+    background: linear-gradient(90deg, #0066ff, #00c6ff);
+    color: rgb(237, 222, 94);
+}
+
+
+.dropdown-menu {
+    position: absolute;
+    top: 130%;
+    left: 0;
+    background: linear-gradient(180deg, #fff176, #42a5f5);
+    min-width: 220px;
+    border-radius: 12px;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.15);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-10px);
+    transition: all 0.3s ease;
+    overflow: hidden;
+    z-index: 999;
+}
+
+.dropdown-menu a {
+    display: block;
+    padding: 14px 18px;
+    color: #003b6d;
+    text-decoration: none;
+    font-size: 15px;
+    transition: 0.3s;
+}
+
+.dropdown-menu a:hover {
+    background: linear-gradient(90deg, #0066ff, #ffeb3b);
+    color: black;
+    padding-left: 24px;
+}
+
+.dropdown:hover .dropdown-menu {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+/* ===== SEARCH ICON & BOX ===== */
+.search-container {
+    position: relative;
+    margin-left: auto; /* header ke right side push */
+    display: flex;
+    align-items: center;
+}
+
+
+#search-input {
+    padding: 6px 12px;
+    border-radius: 20px;
+    border: none;
+    outline: none;
+    width: 180px;
+    font-size: 15px;
+    margin-right: 6px;
+}
+
+#search-btn {
+    background: none;
+    border: none;
+    color: white;
+    cursor: pointer;
+    font-size: 18px;
+}
+
+.search-results {
+    position: absolute;
+    top: 40px; /* input ke neeche */
+    left: 0;
+    width: 100%;
+    background: rgb(145, 196, 187);
+    color: black;
+    border-radius: 8px;
+    max-height: 200px;
+    overflow-y: auto;
+    display: none;
+    z-index: 999;
+}
+
+.search-results a {
+    display: block;
+    padding: 8px 12px;
+    text-decoration: none;
+    color: black;
+    font-size: 14px;
+}
+
+.search-results a:hover {
+    background: #000000;
+}
+
+
+
+/* ===== HERO ===== */
+.hero {
+    text-align: center;
+    padding: 70px 20px;
+    color: white;
+}
+
+/* ===== HERO NEWS MARQUEE ===== */
+.hero-news {
+    width: 60%;
+    margin: 0 auto 20px auto;
+    background: linear-gradient(90deg, #ffeb3b, #2196f3);
+    color: black;
+    padding: 10px 16px;
+    font-size: 16px;
+    font-weight: 600;
+    border-radius: 12px;
+}
+
+/* ===== HOSPITAL NAME (VITALDESK) ===== */
+.hero h1 {
+    font-family: 'Montserrat', sans-serif;
+    font-size: 72px; /* Thoda bada kiya hai impact ke liye */
+    font-weight: 900; /* Extra Bold */
+    text-transform: uppercase;
+    letter-spacing: 5px; /* Professional spacing */
+    
+    /* Blue Gradient Look */
+    background: linear-gradient(to bottom, #8a1e56, #60f63b);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    
+    /* Clean Shadow */
+    filter: drop-shadow(2px 4px 6px rgba(0,0,0,0.1));
+    
+    margin: 0;
+    padding: 10px 0;
+}
+
+/* Chote screens ke liye (Mobile Responsive) */
+@media (max-width: 768px) {
+    .hero h1 {
+        font-size: 40px;
+        letter-spacing: 2px;
+    }
+}
+
+/* ===== CTA BUTTONS CONTAINER ===== */
+.cta-buttons {
+    margin-top: 50px;   /* hospital name ke neeche gap */
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+/* ===== CTA BUTTONS ===== */
+.cta-buttons button {
+    padding: 16px 36px;
+    font-size: 17px;
+    margin: 12px;
+    border: none;
+    border-radius: 50px;
+    cursor: pointer;
+    color: white;
+    font-weight: 600;
+    transition: 0.35s;
+}
+
+/* 🔵 Book Now — Blue/Purple Gradient */
+button.book-now {
+    background: linear-gradient(45deg, #3a7bd5, #8e54e9) !important;
+}
+
+/* 🟢 Order Medicine — Green/Blue Gradient */
+button.order-medicine {
+    background: linear-gradient(45deg, #11998e, #284db3) !important;
+}
+
+/* 🔴 Call Ambulance — Red/Yellow Gradient */
+button.call-ambulance {
+    background: linear-gradient(45deg, #ff416c, #d7eb1f) !important;
+}
+
+/* Hover Effect */
+.cta-buttons button:hover {
+    transform: translateY(-4px) scale(1.05);
+    box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+}
+
+/* ===== FEATURES ===== */
+.features {
+    display: flex;
+    justify-content: space-around;
+    padding: 40px 20px;
+    background-color: #ffffff;
+}
+
+.feature {
+    text-align: center;
+    width: 30%;
+}
+
+/* ===== FOOTER ===== */
+.footer {
+    background: linear-gradient(90deg, #0047ff, #ffd600);
+    color: white;
+    padding: 20px;
+    text-align: center;
+    margin-top: auto;
+}
+
+.footer a {
+    color: white;
+    text-decoration: none;
+    margin: 0 10px;
+}
+
+/* ===== MOBILE ===== */
+@media screen and (max-width: 768px) {
+    .header nav {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .cta-buttons {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+    }
+
+    .hero-news {
+        width: 90%;
+    }
+}
+/* ===== LIVE CHAT TOP CENTER ===== */
+.live-chat-top{
+display:flex;
+justify-content:center;
+margin-top:20px;
+margin-bottom:10px;
+}
+
+.live-chat-top a{
+background:linear-gradient(90deg,#00c6ff,#0072ff);
+color:white;
+padding:14px 45px;
+font-size:20px;
+font-weight:bold;
+text-decoration:none;
+border-radius:40px;
+box-shadow:0 8px 20px rgba(0,0,0,0.3);
+transition:0.3s;
+}
+
+.live-chat-top a:hover{
+transform:scale(1.08);
+background:linear-gradient(90deg,#ff00cc,#3333ff);
+}
+#bg-video{
+position: fixed;
+right: 0;
+bottom: 0;
+min-width: 100%;
+min-height: 100%;
+object-fit: cover;
+z-index: -1;
+}
+
